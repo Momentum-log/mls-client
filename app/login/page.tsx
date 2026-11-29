@@ -1,40 +1,36 @@
 "use client";
 
 import { Suspense } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import LoginForm from "@/components/auth/login-form";
+import { AuthRouteBackdrop } from "@/components/auth/auth-route-backdrop";
 import { SUPPORT_PHONE_DISPLAY } from "@/components/ui/support-buttons";
 import logoLandscape from "@/public/images/logo-landscape.svg";
+import logoLandscapeWhite from "@/public/images/logo-landscape-white.svg";
 
 /**
- * Customer sign-in page matching SignIn.dc.html.
+ * Customer sign-in page (standalone, without marketing header/footer).
  */
 export default function LoginPage() {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-white text-foreground">
       {/* Left: Brand blue showcase panel */}
       <aside className="hidden lg:flex flex-col justify-between gap-10 p-12 bg-brand-blue text-white relative overflow-hidden">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 600 900"
-          preserveAspectRatio="xMidYMid slice"
-          className="absolute inset-0 w-full h-full pointer-events-none"
-        >
-          <path
-            d="M-20 700 C 160 560, 300 760, 460 560 S 640 300, 700 360"
-            fill="none"
-            stroke="#ffffff"
-            strokeOpacity="0.18"
-            strokeWidth="2"
-            strokeDasharray="2 12"
-            strokeLinecap="round"
-          />
-          <circle cx="460" cy="560" r="7" fill="#fcb417" />
-        </svg>
+        <AuthRouteBackdrop />
 
-        <span className="relative text-[22px] font-extrabold leading-7 tracking-tight">
-          Momentum <span className="text-brand-yellow">·</span> Customer area
-        </span>
+        <Link
+          href="/"
+          className="relative self-start inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-yellow rounded-lg"
+          aria-label="Momentum Logistics Services — Back to home"
+        >
+          <Image
+            src={logoLandscapeWhite}
+            alt="Momentum Logistics Services"
+            className="h-10 w-auto object-contain"
+            priority
+          />
+        </Link>
 
         <div className="relative flex flex-col gap-4 max-w-[440px]">
           <h2 className="font-sans text-[44px] font-medium leading-[50px] tracking-tight">
@@ -53,12 +49,18 @@ export default function LoginPage() {
       {/* Right: Sign-in form */}
       <main className="flex items-center justify-center px-6 py-12 lg:p-12">
         <div className="w-full max-w-[420px] flex flex-col gap-5">
-          <Image
-            src={logoLandscape}
-            alt="Momentum Logistics Service"
-            className="h-10 w-auto object-contain self-start"
-            priority
-          />
+          <Link
+            href="/"
+            className="self-start inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue rounded-lg"
+            aria-label="Momentum Logistics Services — Back to home"
+          >
+            <Image
+              src={logoLandscape}
+              alt="Momentum Logistics Services"
+              className="h-10 w-auto object-contain"
+              priority
+            />
+          </Link>
 
           <div className="flex flex-col gap-1.5">
             <h1 className="font-sans text-[30px] font-bold leading-9 tracking-tight text-gray-900">
