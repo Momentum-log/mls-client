@@ -25,20 +25,22 @@ export const SiteContainer: FC<SiteContainerProps> = ({
 );
 
 const linkButtonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-xl px-6 font-satoshi font-bold no-underline transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2",
+  "inline-flex items-center justify-center gap-2 rounded-xl px-6 font-satoshi font-bold no-underline transition-all duration-200 active:scale-[0.98] focus-visible:outline-none",
   {
     variants: {
       variant: {
         primary:
-          "bg-brand-blue text-white shadow-lg shadow-brand-blue/20 hover:bg-brand-blue-dark",
+          "bg-brand-blue text-white shadow-lg shadow-brand-blue/20 hover:bg-brand-yellow hover:text-foreground hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)]",
         outline:
-          "border-2 border-gray-200 text-foreground hover:border-brand-blue hover:text-brand-blue",
-        yellow: "bg-brand-yellow text-foreground hover:bg-brand-yellow/90",
-        dark: "bg-foreground text-white hover:bg-gray-800",
+          "border-2 border-gray-200 text-foreground hover:border-brand-blue hover:text-brand-blue hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)]",
+        yellow:
+          "bg-brand-yellow text-foreground hover:bg-brand-yellow/95 hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-yellow,#fcb417)] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-yellow,#fcb417)]",
+        dark:
+          "bg-foreground text-white hover:bg-gray-800 hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-foreground,#111827)] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-foreground,#111827)]",
         outlineLight:
-          "border-2 border-white/50 text-white hover:border-white hover:bg-white/10",
+          "border-2 border-white/50 text-white hover:border-white hover:bg-white/10 hover:shadow-[0_0_0_3px_var(--color-brand-navy,#092c54),0_0_0_5px_var(--color-white,#ffffff)] focus-visible:shadow-[0_0_0_3px_var(--color-brand-navy,#092c54),0_0_0_5px_var(--color-white,#ffffff)]",
         outlineEco:
-          "border-2 border-success-fg text-success-fg hover:bg-success-fg hover:text-white",
+          "border-2 border-success-fg text-success-fg hover:bg-success-fg hover:text-white hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-success-fg,#15803d)] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-success-fg,#15803d)]",
       },
       size: {
         md: "h-12 text-[15px]",

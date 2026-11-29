@@ -260,7 +260,7 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
               <button
                 type="submit"
                 disabled={isPending}
-                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-blue px-6 text-base font-bold text-white hover:bg-brand-blue-dark disabled:opacity-60"
+                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-blue px-6 text-base font-bold text-white hover:bg-brand-yellow hover:text-foreground hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-60"
               >
                 {copy.seePrices}
                 <ArrowRight className="h-[18px] w-[18px]" aria-hidden="true" />
@@ -396,7 +396,7 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
             </div>
             <button
               type="submit"
-              className="flex h-12 flex-1 items-center justify-center rounded-xl bg-foreground px-7 text-base font-bold text-white sm:flex-none"
+              className="flex h-12 flex-1 items-center justify-center rounded-xl bg-foreground px-7 text-base font-bold text-white hover:bg-gray-800 hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-foreground,#111827)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-foreground,#111827)] active:scale-[0.98] transition-all duration-200 cursor-pointer sm:flex-none"
             >
               {copy.track}
             </button>

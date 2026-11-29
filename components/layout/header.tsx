@@ -148,7 +148,7 @@ const Header: FC = () => {
           </Link>
           <Link
             href="/shipping-estimate"
-            className="hidden h-11 items-center rounded-xl bg-brand-blue px-5 text-sm font-bold text-white no-underline shadow-lg shadow-brand-blue/20 hover:bg-brand-blue-dark lg:inline-flex"
+            className="hidden h-11 items-center rounded-xl bg-brand-blue px-5 text-sm font-bold text-white no-underline shadow-lg shadow-brand-blue/20 hover:bg-brand-yellow hover:text-foreground hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] active:scale-[0.98] transition-all duration-200 lg:inline-flex"
           >
             {copy.nav.quote}
           </Link>

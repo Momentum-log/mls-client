@@ -12,7 +12,7 @@ const buttonVariants = cva(
         primary:
           "bg-brand-blue text-white hover:bg-brand-yellow hover:text-foreground hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] active:scale-[0.98] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)]",
         secondary:
-          "bg-brand-yellow text-foreground hover:opacity-95 hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] active:scale-[0.98] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)]",
+          "bg-brand-yellow text-foreground hover:opacity-95 hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-yellow,#fcb417)] active:scale-[0.98] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-yellow,#fcb417)]",
         outline:
           "bg-white border-2 border-brand-blue text-brand-blue hover:bg-brand-blue hover:text-white hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)] active:scale-[0.98] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)]",
         ghost:
