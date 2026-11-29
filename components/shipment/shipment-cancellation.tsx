@@ -3,7 +3,9 @@
 import React, { useState } from "react";
 import { FiAlertTriangle, FiClock, FiXCircle } from "react-icons/fi";
 import Button from "@/components/ui/button";
+import { fieldClasses } from "@/components/ui/input";
 import Modal from "@/components/ui/modal";
+import { cn } from "@/utils/cn";
 import {
   useCancelShipment,
   useWithdrawCancellation,
@@ -205,7 +207,7 @@ export default function ShipmentCancellation({
               onChange={(e) => setReason(e.target.value)}
               maxLength={REASON_MAX_LENGTH}
               rows={3}
-              className="w-full rounded-xl border border-gray-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue"
+              className={cn(fieldClasses, "h-auto resize-y")}
               placeholder="Tell us why, if you'd like"
             />
             <p className="text-[11px] text-gray-400 text-right">

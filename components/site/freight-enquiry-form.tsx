@@ -4,7 +4,7 @@ import React, { FC, useState } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/utils/cn";
 import Button from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, fieldClasses } from "@/components/ui/input";
 import { useSubmitInquiry } from "@/hooks/inquiries/use-inquiries";
 import type { FreightType } from "@/types/inquiry";
 import { handleApiError } from "@/utils/error-handler";
@@ -150,7 +150,7 @@ const FreightEnquiryForm: FC<{ copy: SiteCopy["freight"]["form"] }> = ({ copy })
           placeholder={copy.descriptionPlaceholder}
           value={form.description}
           onChange={setField("description")}
-          className="w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-4 py-3.5 text-[15px] leading-[22px] text-foreground placeholder:text-gray-400 focus-visible:border-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/20"
+          className={cn(fieldClasses, "h-auto resize-y py-3.5 text-[15px] leading-[22px]")}
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
