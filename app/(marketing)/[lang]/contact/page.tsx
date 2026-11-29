@@ -167,7 +167,7 @@ export default async function ContactPage({ params }: LocalePageProps) {
             </div>
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(SITE_CONTACT.addressLines.join(", "))}`}
-              className="mt-auto inline-flex h-12 items-center justify-center gap-2 self-start rounded-xl bg-white px-5 text-[15px] font-bold text-foreground no-underline hover:bg-brand-yellow"
+              className="mt-auto inline-flex h-12 items-center justify-center gap-2 self-start rounded-xl bg-white px-5 text-[15px] font-bold text-foreground no-underline hover:bg-brand-yellow hover:shadow-[0_0_0_3px_var(--color-brand-navy,#092c54),0_0_0_5px_var(--color-brand-yellow,#fcb417)] active:scale-[0.98] transition-all duration-200"
             >
               {t.directions}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
