@@ -43,7 +43,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
             className={cn(
               "pr-12",
               error &&
-                "border-danger shadow-[0_0_0_3px_var(--color-white),0_0_0_5px_var(--color-danger-tint)] focus-visible:shadow-[0_0_0_3px_var(--color-white),0_0_0_6px_var(--color-danger)]",
+                "border-[var(--color-danger,#dc2626)] shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-danger-tint,#fee2e2)] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-danger,#dc2626)]",
               className,
             )}
             ref={ref}

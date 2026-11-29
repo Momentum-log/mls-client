@@ -17,8 +17,8 @@ import {
   ShippingEstimatePayload,
   TrackingResponse,
 } from "@/types/shipping";
-import { DropoffCenter } from "@/types/location";
 import { CreateShipmentResponse } from "@/types/invoice";
+import { normalizeDropoffCenters } from "@/utils/dropoff-centers";
 
 /**
  * Calculates shipping rates for a given package and route.
@@ -147,11 +147,11 @@ export const getShipmentDropoffCenters = async (
   id: string,
   radiusKm?: number,
 ) => {
-  const response = await apiClient.get<DropoffCenter[]>(
+  const response = await apiClient.get<unknown>(
     `/shipments/${id}/dropoff-centers`,
     { params: radiusKm ? { radiusKm } : undefined },
   );
-  return response.data;
+  return normalizeDropoffCenters(response.data);
 };
 
 /**

@@ -6,13 +6,13 @@ import { cn } from "@/utils/cn";
  * Reused by inputs, selects, textareas, search boxes, and code-digit inputs.
  */
 export const fieldClasses =
-  "flex h-12 w-full rounded-xl border-2 border-brand-blue bg-white px-4 py-3 text-sm text-foreground placeholder:text-gray-400 shadow-[0_0_0_3px_var(--color-white),0_0_0_5px_var(--color-field-ring)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-white),0_0_0_6px_var(--color-field-ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 transition-shadow duration-200";
+  "flex h-12 w-full rounded-xl border-2 border-brand-blue bg-white px-4 py-3 text-sm text-foreground placeholder:text-gray-400 shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring,#a9cbec)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-field-ring-focus,#3b82d6)] focus-within:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-field-ring-focus,#3b82d6)] disabled:cursor-not-allowed disabled:opacity-50 transition-shadow duration-200";
 
 /**
  * Error-state modifier for double-border fields (DESIGN-HANDOFF §2.2).
  */
 export const fieldErrorClasses =
-  "border-danger shadow-[0_0_0_3px_var(--color-white),0_0_0_5px_var(--color-danger-tint)] focus-visible:shadow-[0_0_0_3px_var(--color-white),0_0_0_6px_var(--color-danger)]";
+  "border-[var(--color-danger,#dc2626)] shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-danger-tint,#fee2e2)] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-danger,#dc2626)] focus-within:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-danger,#dc2626)]";
 
 /**
  * Returns double-border field classes with optional error styling.

@@ -121,7 +121,7 @@ export const Select: React.FC<SelectProps> = ({
           error && fieldErrorClasses,
           isOpen &&
             !error &&
-            "shadow-[0_0_0_3px_var(--color-white),0_0_0_6px_var(--color-field-ring-focus)]",
+            "shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-field-ring-focus,#3b82d6)]",
           className,
         )}
       >
