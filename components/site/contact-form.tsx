@@ -3,7 +3,8 @@
 import React, { FC, FormEvent, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import Button from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, fieldClasses } from "@/components/ui/input";
+import { cn } from "@/utils/cn";
 import { sendContactMessage } from "@/api/contact";
 import { handleApiError } from "@/utils/error-handler";
 import type { SiteLocale } from "@/utils/site-locale";
@@ -87,7 +88,7 @@ const ContactForm: FC<ContactFormProps> = ({ copy, locale }) => {
           minLength={5}
           maxLength={5000}
           placeholder={copy.messagePlaceholder}
-          className="w-full resize-y rounded-xl border border-gray-200 bg-gray-50 px-4 py-3.5 text-[15px] leading-[22px] text-foreground placeholder:text-gray-400 focus-visible:border-brand-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/20"
+          className={cn(fieldClasses, "h-auto resize-y py-3.5 text-[15px] leading-[22px]")}
         />
       </div>
       {/* Honeypot: hidden from people, filled by bots. */}
