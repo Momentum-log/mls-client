@@ -1,34 +1,165 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  FiPackage,
-  FiChevronRight,
-  FiCopy,
-  FiEye,
-  FiLayers,
-} from "react-icons/fi";
-import Button from "@/components/ui/button";
+  Ban,
+  CircleAlert,
+  CircleCheck,
+  Copy,
+  Eye,
+  Layers,
+  List,
+  Plus,
+  Search,
+  Truck,
+} from "lucide-react";
 import { useGetShipmentHistory } from "@/hooks/shipments/use-shipments";
-import { formatStatus, getShipmentDisplayName } from "@/utils/shipment-helper";
+import { useDuplicateShipment } from "@/hooks/shipments/use-duplicate-shipment";
+import { usePagination } from "@/hooks/use-pagination";
+import { useToast } from "@/hooks/use-toast";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Pagination } from "@/components/ui/pagination";
+import { fieldClasses } from "@/components/ui/input";
+import CopyButton from "@/components/ui/copy-button";
+import ActionMenu from "@/components/ui/action-menu";
 import {
-  getStatusBadgeClasses,
+  formatMoney,
+  formatShipmentRoute,
+  formatShipmentSummaryLine,
+} from "@/components/dashboard/dashboard-utils";
+import {
+  isDelivered,
   isTerminalFailure,
 } from "@/utils/shipment-status";
-import CopyButton from "@/components/ui/copy-button";
-import { useDuplicateShipment } from "@/hooks/shipments/use-duplicate-shipment";
-import ActionMenu from "@/components/ui/action-menu";
-import { useToast } from "@/hooks/use-toast";
+import { cn } from "@/utils/cn";
+import type { Shipment } from "@/types/shipping";
 
+type FilterBucket = "all" | "action" | "transit" | "done" | "cancelled";
+
+const ACTION_STATUSES = new Set([
+  "CREATED",
+  "PAYMENT_FAILED",
+  "AWAITING_FULFILLMENT",
+  "AWAITING_DROPOFF",
+  "AWAITING_MLS_COLLECTION",
+  "FAILED",
+  "CREATION_FAILED",
+]);
+
+function getFilterBucket(status: string): Exclude<FilterBucket, "all"> {
+  const s = status.toUpperCase();
+  if (ACTION_STATUSES.has(s)) return "action";
+  if (isDelivered(s)) return "done";
+  if (s === "CANCELLED") return "cancelled";
+  return "transit";
+}
+
+function getNextStepHint(status: string): string {
+  switch (status.toUpperCase()) {
+    case "CREATED":
+      return "Pay to confirm";
+    case "PAYMENT_FAILED":
+      return "Pay again";
+    case "AWAITING_FULFILLMENT":
+      return "Book a pickup";
+    case "AWAITING_DROPOFF":
+      return "Print label";
+    case "AWAITING_MLS_COLLECTION":
+      return "Collection scheduled";
+    case "DELIVERED":
+      return "Delivered";
+    case "COMPLETED":
+      return "Completed";
+    case "CANCELLED":
+      return "—";
+    default:
+      return "Track progress";
+  }
+}
+
+function formatPackageMeta(shipment: Shipment): string {
+  const pkgCount = shipment.packages?.length || 1;
+  const totalWeight = shipment.packages?.reduce(
+    (sum, p) => sum + (Number(p.weight) || 0),
+    0,
+  );
+  const pkgText = `${pkgCount} ${pkgCount === 1 ? "package" : "packages"}`;
+  if (totalWeight && totalWeight > 0) {
+    return `${pkgText} · ${Number(totalWeight.toFixed(1))} kg`;
+  }
+  return pkgText;
+}
+
+/**
+ * Signed-in My Shipments list matching Shipments.dc.html (Proposal §9.3):
+ * search, status filter chips with counts, desktop table, mobile cards, and pagination.
+ */
 export default function ShipmentHistoryPage() {
   const { data: shipments, isLoading, error } = useGetShipmentHistory();
   const { duplicateShipment } = useDuplicateShipment();
   const router = useRouter();
   const { addToast } = useToast();
 
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<FilterBucket>("all");
+
+  const { page, pageSize, setPage, setPageSize, paginate } = usePagination({
+    listName: "shipments",
+    defaultPageSize: 10,
+    allowedSizes: [10, 25, 50, 100],
+  });
+
+  const sortedShipments = useMemo(() => {
+    if (!shipments) return [];
+    return [...shipments].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [shipments]);
+
+  const counts = useMemo(() => {
+    const map: Record<FilterBucket, number> = {
+      all: sortedShipments.length,
+      action: 0,
+      transit: 0,
+      done: 0,
+      cancelled: 0,
+    };
+    for (const s of sortedShipments) {
+      map[getFilterBucket(s.shipmentStatus || "")] += 1;
+    }
+    return map;
+  }, [sortedShipments]);
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return sortedShipments.filter((s) => {
+      if (filter !== "all" && getFilterBucket(s.shipmentStatus || "") !== filter) {
+        return false;
+      }
+      if (!needle) return true;
+      const haystack = [
+        s.customTrackingNumber,
+        s.carrierTrackingNumber,
+        s.id,
+        s.pickupAddress?.city,
+        s.pickupAddress?.countryCode,
+        s.dropoffAddress?.city,
+        s.dropoffAddress?.countryCode,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [sortedShipments, filter, query]);
+
+  const { items: pageRows } = paginate(filtered);
+
   const handleCopyTracking = (trackingNumber: string) => {
+    if (!trackingNumber) return;
     navigator.clipboard.writeText(trackingNumber);
     addToast({
       message: "Tracking number copied to clipboard",
@@ -36,146 +167,313 @@ export default function ShipmentHistoryPage() {
     });
   };
 
+  const filterDefs: {
+    id: FilterBucket;
+    label: string;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  }[] = [
+    { id: "all", label: "All", icon: List },
+    { id: "action", label: "Needs action", icon: CircleAlert },
+    { id: "transit", label: "On the way", icon: Truck },
+    { id: "done", label: "Delivered", icon: CircleCheck },
+    { id: "cancelled", label: "Cancelled", icon: Ban },
+  ];
+
   if (isLoading) {
     return (
-      <div className="container mx-auto py-8 space-y-4 animate-pulse">
-        <div className="h-10 w-48 bg-gray-200 rounded" />
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-20 bg-gray-100 rounded-xl" />
-        ))}
+      <div className="space-y-5 animate-pulse">
+        <div className="h-10 w-52 bg-gray-200 rounded-xl" />
+        <div className="h-12 bg-gray-200/70 rounded-xl" />
+        <div className="h-96 bg-gray-200/70 rounded-3xl" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="container mx-auto py-8 text-center text-red-500">
-        <p>Error loading shipments. Please try again later.</p>
+      <div className="p-8 rounded-3xl bg-danger-bg border border-danger-tint text-center text-danger-fg font-semibold">
+        Error loading shipments. Please try again later.
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto py-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">My Shipments</h1>
-        <Link href="/app/shipments/new">
-          <Button variant="primary">New Shipment</Button>
+    <div className="flex flex-col gap-5">
+      {/* Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-sans text-2xl md:text-[30px] font-bold leading-9 tracking-tight text-gray-900">
+          My shipments
+        </h1>
+        <Link
+          href="/app/shipments/new"
+          className="inline-flex items-center gap-2 h-11 px-4 rounded-xl bg-brand-blue text-white text-sm font-bold hover:bg-brand-blue-dark transition-colors shadow-brand"
+        >
+          <Plus className="w-[18px] h-[18px]" strokeWidth={2.2} aria-hidden="true" />
+          <span>New Shipment</span>
         </Link>
+      </header>
+
+      {/* Search + status filter chips */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div
+          className={cn(
+            fieldClasses,
+            "flex-1 min-w-[260px] h-11 px-3.5 py-0 items-center gap-2",
+          )}
+        >
+          <Search
+            className="w-[18px] h-[18px] text-gray-500 shrink-0"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <label htmlFor="shipments-search" className="sr-only">
+            Search shipments
+          </label>
+          <input
+            id="shipments-search"
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search tracking number, city or country"
+            className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm font-medium text-foreground placeholder:text-gray-400"
+          />
+        </div>
+
+        <div
+          role="group"
+          aria-label="Filter by status"
+          className="flex flex-wrap gap-2"
+        >
+          {filterDefs.map((def) => {
+            const active = filter === def.id;
+            const Icon = def.icon;
+            return (
+              <button
+                key={def.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setFilter(def.id);
+                  setPage(1);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 h-10 px-3.5 rounded-full text-[13px] font-semibold transition-colors cursor-pointer",
+                  active
+                    ? "bg-foreground text-white"
+                    : "bg-white border border-gray-200 text-gray-700 hover:bg-gray-50",
+                )}
+              >
+                <Icon className="w-4 h-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>{def.label}</span>
+                <span className="opacity-75 tabular-nums">{counts[def.id]}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100">
-        {shipments && shipments.length > 0 ? (
-          <div className="divide-y divide-gray-100">
-            {shipments.map((shipment) => (
+      {/* Desktop table + Mobile cards */}
+      <section
+        aria-label="Shipments"
+        className="bg-white border border-gray-200 rounded-3xl overflow-hidden"
+      >
+        {pageRows.length === 0 ? (
+          <div className="p-12 text-center flex flex-col items-center gap-3">
+            <p className="text-[15px] font-medium text-gray-600">
+              {sortedShipments.length === 0
+                ? "You haven’t booked any shipments yet."
+                : "No shipments match this filter."}
+            </p>
+            {sortedShipments.length === 0 && (
               <Link
-                key={shipment.id}
-                href={`/app/shipments/${shipment.customTrackingNumber}`}
-                className="block hover:bg-gray-50 transition-colors"
+                href="/app/shipments/new"
+                className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-brand-blue text-white text-sm font-bold hover:bg-brand-blue-dark transition-colors"
               >
-                <div className="p-6 flex items-center gap-6 relative group">
-                  {/* Column 1: Package Info (Main Content) */}
-                  <div className="flex items-center gap-4 flex-1 min-w-0">
-                    <div className="p-3 bg-brand-blue/10 rounded-lg text-brand-blue shrink-0">
-                      <FiPackage className="w-6 h-6" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-bold text-gray-900 truncate">
-                        {getShipmentDisplayName(shipment)}
-                      </p>
-                      <p className="text-xs text-gray-500 font-medium capitalize truncate">
-                        {new Date(shipment.createdAt).toLocaleDateString(
-                          "en-GB",
-                          {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          },
-                        )}
-                        {" • "}
-                        {shipment.actualPrice} {shipment.currency}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Column 2: Tracking (Fixed Width) */}
-                  <div className="hidden lg:block w-64 shrink-0 border-l border-gray-50 pl-6">
-                    <p className="text-[10px] text-gray-400 font-black uppercase tracking-wider mb-1">
-                      {shipment.carrier.name} Shipment
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-bold text-gray-900 truncate">
-                        {isTerminalFailure(shipment.shipmentStatus)
-                          ? "Tracking Unavailable"
-                          : shipment.customTrackingNumber || "N/A"}
-                      </p>
-                      {shipment.customTrackingNumber &&
-                        !isTerminalFailure(shipment.shipmentStatus) && (
-                          <div
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                            }}
-                          >
-                            <CopyButton
-                              text={shipment.customTrackingNumber}
-                              tooltipText="Copy Tracking #"
-                            />
-                          </div>
-                        )}
-                    </div>
-                  </div>
-
-                  {/* Column 3: Status & Action (Fixed Width) */}
-                  <div className="flex items-center gap-4 w-40 shrink-0 justify-end">
-                    <span
-                      className={`px-3 py-1 rounded-full text-[10px] font-black tracking-tight ${getStatusBadgeClasses(
-                        shipment.shipmentStatus,
-                      )}`}
-                    >
-                      {formatStatus(shipment.shipmentStatus)}
-                    </span>
-                    <FiChevronRight className="text-gray-400 shrink-0" />
-                  </div>
-
-                  {/* Action Menu (Absolute Positioned) */}
-                  <div className="absolute right-4 bottom-4 md:static md:w-auto">
-                    <ActionMenu
-                      actions={[
-                        {
-                          label: "View Shipment",
-                          icon: FiEye,
-                          onClick: () =>
-                            router.push(
-                              `/app/shipments/${shipment.customTrackingNumber}`,
-                            ),
-                        },
-                        {
-                          label: "Copy Tracking Number",
-                          icon: FiCopy,
-                          onClick: () =>
-                            handleCopyTracking(
-                              shipment.customTrackingNumber || "",
-                            ),
-                        },
-                        {
-                          label: "Duplicate Shipment",
-                          icon: FiLayers,
-                          onClick: () => duplicateShipment(shipment),
-                        },
-                      ]}
-                    />
-                  </div>
-                </div>
+                <Plus className="w-4 h-4" strokeWidth={2.2} aria-hidden="true" />
+                <span>Book your first shipment</span>
               </Link>
-            ))}
+            )}
           </div>
         ) : (
-          <div className="p-12 text-center text-gray-500">
-            <p>No shipments found.</p>
-          </div>
+          <>
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[820px] border-collapse text-sm">
+                <thead>
+                  <tr className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">
+                    <th scope="col" className="py-3.5 pl-5 pr-3">
+                      Tracking
+                    </th>
+                    <th scope="col" className="py-3.5 px-3">
+                      Route
+                    </th>
+                    <th scope="col" className="py-3.5 px-3">
+                      Status
+                    </th>
+                    <th scope="col" className="py-3.5 px-3">
+                      Latest / ETA
+                    </th>
+                    <th scope="col" className="py-3.5 px-3 text-right">
+                      Price
+                    </th>
+                    <th scope="col" className="py-3.5 pl-3 pr-5 text-right">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {pageRows.map((shipment) => {
+                    const tracking = shipment.customTrackingNumber || "";
+                    const detailHref = `/app/shipments/${tracking || shipment.id}`;
+                    const bookedDate = new Date(
+                      shipment.createdAt,
+                    ).toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                    });
+
+                    return (
+                      <tr
+                        key={shipment.id}
+                        className="hover:bg-gray-50/70 transition-colors"
+                      >
+                        <td className="py-3.5 pl-5 pr-3 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <Link
+                              href={detailHref}
+                              className="font-mono text-[13px] font-semibold text-gray-900 hover:text-brand-blue"
+                            >
+                              {isTerminalFailure(shipment.shipmentStatus)
+                                ? tracking || shipment.id.slice(0, 12)
+                                : tracking || shipment.id.slice(0, 12)}
+                            </Link>
+                            {tracking && !isTerminalFailure(shipment.shipmentStatus) && (
+                              <CopyButton
+                                text={tracking}
+                                tooltipText="Copy tracking number"
+                              />
+                            )}
+                          </div>
+                          <span className="text-xs text-gray-500">
+                            Booked {bookedDate}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 px-3">
+                          <div className="font-semibold text-gray-900">
+                            {formatShipmentRoute(shipment)}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            {formatPackageMeta(shipment)}
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <StatusBadge status={shipment.shipmentStatus} small />
+                        </td>
+
+                        <td className="py-3.5 px-3">
+                          <div className="text-gray-700">
+                            {formatShipmentSummaryLine(shipment)}
+                          </div>
+                          <div className="text-xs font-semibold text-brand-blue">
+                            {getNextStepHint(shipment.shipmentStatus)}
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-3 text-right font-bold text-gray-900 whitespace-nowrap tabular-nums">
+                          {formatMoney(
+                            shipment.actualPrice || 0,
+                            shipment.currency || "PLN",
+                          )}
+                        </td>
+
+                        <td className="py-3.5 pl-3 pr-5 text-right">
+                          <ActionMenu
+                            actions={[
+                              {
+                                label: "View shipment",
+                                icon: Eye,
+                                onClick: () => router.push(detailHref),
+                              },
+                              ...(tracking
+                                ? [
+                                    {
+                                      label: "Copy tracking number",
+                                      icon: Copy,
+                                      onClick: () => handleCopyTracking(tracking),
+                                    },
+                                  ]
+                                : []),
+                              {
+                                label: "Duplicate shipment",
+                                icon: Layers,
+                                onClick: () => duplicateShipment(shipment),
+                              },
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile card layout */}
+            <ul className="md:hidden divide-y divide-gray-100">
+              {pageRows.map((shipment) => {
+                const tracking = shipment.customTrackingNumber || "";
+                const detailHref = `/app/shipments/${tracking || shipment.id}`;
+                return (
+                  <li key={shipment.id} className="p-4 flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Link
+                        href={detailHref}
+                        className="font-mono text-[13px] font-semibold text-gray-900 hover:text-brand-blue truncate"
+                      >
+                        {tracking || shipment.id.slice(0, 12)}
+                      </Link>
+                      <StatusBadge status={shipment.shipmentStatus} small />
+                    </div>
+                    <Link
+                      href={detailHref}
+                      className="text-sm font-semibold text-gray-900"
+                    >
+                      {formatShipmentRoute(shipment)}
+                    </Link>
+                    <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
+                      <span className="truncate">
+                        {formatShipmentSummaryLine(shipment)}
+                      </span>
+                      <span className="font-bold text-sm text-gray-900 tabular-nums shrink-0">
+                        {formatMoney(
+                          shipment.actualPrice || 0,
+                          shipment.currency || "PLN",
+                        )}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="px-5 pb-4">
+              <Pagination
+                page={page}
+                pageSize={pageSize}
+                totalItems={filtered.length}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+                pageSizeOptions={[10, 25, 50, 100]}
+              />
+            </div>
+          </>
         )}
-      </div>
+      </section>
     </div>
   );
 }

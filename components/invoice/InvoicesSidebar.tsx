@@ -1,234 +1,308 @@
-/**
- * Invoices Sidebar Component
- *
- * Displays a list of all user invoices with filtering, search, and click-to-view functionality.
- * Allows users to navigate between invoices quickly.
- *
- * @module components/invoice/InvoicesSidebar
- */
-
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
-import { FiSearch, FiFileText, FiCheck, FiClock, FiX } from "react-icons/fi";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  List,
+  ReceiptText,
+  Search,
+} from "lucide-react";
 import { useGetInvoices } from "@/hooks/invoices/use-invoices-api";
-import { formatCurrency } from "@/utils/currency-formatter";
+import { usePagination } from "@/hooks/use-pagination";
 import { formatInvoiceDate } from "@/utils/invoice-helpers";
 import { Invoice, InvoiceStatus } from "@/types/invoice";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Pagination } from "@/components/ui/pagination";
+import { fieldClasses } from "@/components/ui/input";
+import { formatMoney } from "@/components/dashboard/dashboard-utils";
+import { cn } from "@/utils/cn";
 
-interface InvoicesSidebarProps {
-  /** Currently selected invoice ID for highlighting */
-  selectedInvoiceId?: string;
-  /** Optional callback when invoice is selected */
-  onInvoiceSelect?: (invoiceId: string) => void;
-}
+type FilterStatus = InvoiceStatus | "ALL";
+
+const VALID_STATUSES: readonly FilterStatus[] = [
+  "ALL",
+  InvoiceStatus.PAID,
+  InvoiceStatus.PENDING,
+  InvoiceStatus.EXPIRED,
+];
 
 /**
- * InvoicesSidebar Component
- * Lists all invoices with status indicators and filtering capabilities
+ * Props for the Momentum InvoicesSidebar list pane.
+ */
+export interface InvoicesSidebarProps {
+  /** Currently selected invoice ID for highlighting. */
+  selectedInvoiceId?: string;
+  /** Optional callback when an invoice is selected (defaults to navigating to `/app/invoices/[id]`). */
+  onInvoiceSelect?: (invoiceId: string) => void;
+  /** When true and no invoice is selected yet, automatically opens the first invoice on desktop. */
+  autoSelectFirst?: boolean;
+}
+
+const STATUS_TABS = [
+  { label: "All", value: "ALL", icon: List },
+  { label: "Paid", value: InvoiceStatus.PAID, icon: CircleCheck },
+  { label: "Pending", value: InvoiceStatus.PENDING, icon: Clock },
+  { label: "Expired", value: InvoiceStatus.EXPIRED, icon: CircleAlert },
+] as const;
+
+/**
+ * Left-hand invoice list pane matching Invoices.dc.html:
+ * double-border search, 4 icon tabs (All / Paid / Pending / Expired) synced to `?status=`,
+ * automatic first-item selection on entry and tab switch, and compact pagination (10/25/50).
  */
 export const InvoicesSidebar: React.FC<InvoicesSidebarProps> = ({
   selectedInvoiceId,
   onInvoiceSelect,
+  autoSelectFirst = false,
 }) => {
   const router = useRouter();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [filterStatus, setFilterStatus] = useState<InvoiceStatus | "ALL">(
-    "ALL",
-  );
+  const searchParams = useSearchParams();
+  const rawStatus = searchParams.get("status") as FilterStatus | null;
+  const initialStatus: FilterStatus =
+    rawStatus && VALID_STATUSES.includes(rawStatus) ? rawStatus : "ALL";
 
-  // Fetch invoices
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState<FilterStatus>(initialStatus);
+
+  const { page, pageSize, setPage, setPageSize, paginate } = usePagination({
+    listName: "invoices",
+    defaultPageSize: 10,
+    allowedSizes: [10, 25, 50],
+  });
+
   const { data: invoicesResponse, isLoading } = useGetInvoices({
     limit: 100,
     offset: 0,
   });
 
-  // Filter and search invoices
-  const filteredInvoices = useMemo(() => {
-    const invoices = invoicesResponse?.invoices || [];
-    return invoices.filter((invoice: Invoice) => {
-      // The server has no status filter, so it is applied here.
-      if (filterStatus !== "ALL" && invoice.status !== filterStatus) {
-        return false;
-      }
-
-      // Search filter
-      if (searchQuery) {
-        const query = searchQuery.toLowerCase();
+  const filterList = useCallback(
+    (status: FilterStatus, query: string): Invoice[] => {
+      const invoices = invoicesResponse?.invoices || [];
+      const needle = query.trim().toLowerCase();
+      return invoices.filter((invoice: Invoice) => {
+        if (status !== "ALL" && invoice.status !== status) {
+          return false;
+        }
+        if (!needle) return true;
         return (
-          invoice.invoiceId?.toLowerCase().includes(query) ||
-          invoice.invoiceNumber?.toLowerCase().includes(query)
+          invoice.invoiceId?.toLowerCase().includes(needle) ||
+          invoice.invoiceNumber?.toLowerCase().includes(needle)
         );
+      });
+    },
+    [invoicesResponse],
+  );
+
+  const filteredInvoices = useMemo(
+    () => filterList(filterStatus, searchQuery),
+    [filterList, filterStatus, searchQuery],
+  );
+
+  const { items: pageInvoices } = paginate(filteredInvoices);
+
+  const buildInvoiceUrl = useCallback(
+    (invoiceId: string, status: FilterStatus) =>
+      status === "ALL"
+        ? `/app/invoices/${invoiceId}`
+        : `/app/invoices/${invoiceId}?status=${status}`,
+    [],
+  );
+
+  const navigateToInvoice = useCallback(
+    (invoiceId: string, status: FilterStatus, replace = false) => {
+      if (onInvoiceSelect) {
+        onInvoiceSelect(invoiceId);
+      } else {
+        const url = buildInvoiceUrl(invoiceId, status);
+        if (replace) router.replace(url);
+        else router.push(url);
       }
+    },
+    [onInvoiceSelect, buildInvoiceUrl, router],
+  );
 
-      return true;
-    });
-  }, [invoicesResponse, searchQuery, filterStatus]);
-
-  const handleInvoiceClick = (invoiceId: string) => {
-    onInvoiceSelect?.(invoiceId);
-    router.push(`/app/invoices/${invoiceId}`);
-  };
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case InvoiceStatus.PAID:
-        return <FiCheck className="w-4 h-4 text-brand-blue" />;
-      case InvoiceStatus.EXPIRED:
-        return <FiX className="w-4 h-4 text-accent-dark" />;
-      case InvoiceStatus.PENDING:
-      default:
-        return <FiClock className="w-4 h-4 text-brand-yellow" />;
+  // Auto-select the first invoice on desktop when landing on `/app/invoices`
+  useEffect(() => {
+    if (!autoSelectFirst || selectedInvoiceId || isLoading) return;
+    if (filteredInvoices.length === 0) return;
+    if (typeof window !== "undefined" && !window.matchMedia("(min-width: 1024px)").matches) {
+      return;
     }
-  };
+    const firstId = filteredInvoices[0]?.invoiceId;
+    if (firstId) {
+      navigateToInvoice(firstId, filterStatus, true);
+    }
+  }, [
+    autoSelectFirst,
+    selectedInvoiceId,
+    isLoading,
+    filteredInvoices,
+    filterStatus,
+    navigateToInvoice,
+  ]);
 
-  const getStatusLabel = (status: string) => {
-    return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case InvoiceStatus.PAID:
-        return "bg-brand-blue/10 text-brand-blue border-brand-blue/25";
-      case InvoiceStatus.EXPIRED:
-        return "bg-accent-light/20 text-accent-dark border-accent-light";
-      case InvoiceStatus.PENDING:
-      default:
-        return "bg-brand-yellow/15 text-foreground border-brand-yellow/35";
+  const handleFilterChange = (nextStatus: FilterStatus) => {
+    setFilterStatus(nextStatus);
+    setPage(1);
+    const nextList = filterList(nextStatus, searchQuery);
+    const firstId = nextList[0]?.invoiceId;
+    if (firstId) {
+      navigateToInvoice(firstId, nextStatus);
     }
   };
 
   return (
-    <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-6 h-fit sticky top-20 max-h-[calc(100vh-120px)] overflow-y-auto">
-      {/* Header */}
-      <div className="flex items-center gap-2 mb-6">
-        <FiFileText className="w-5 h-5 text-brand-blue" />
-        <h3 className="font-black text-gray-900 text-lg">Invoices</h3>
-        <span className="ml-auto bg-brand-blue/10 text-brand-blue text-xs font-bold px-2.5 py-1 rounded-full">
-          {filteredInvoices.length}
-        </span>
-      </div>
+    <section
+      aria-label="Invoice list"
+      className="bg-white border border-gray-200 rounded-3xl overflow-hidden flex flex-col"
+    >
+      {/* Search & Status Tabs */}
+      <div className="p-4 flex flex-col gap-3 border-b border-gray-100">
+        <div className={cn(fieldClasses, "h-11 px-3 py-0 items-center gap-2")}>
+          <Search
+            className="w-4 h-4 text-gray-500 shrink-0"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <label htmlFor="invoices-search" className="sr-only">
+            Search invoices
+          </label>
+          <input
+            id="invoices-search"
+            type="search"
+            placeholder="Search invoices…"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm font-medium text-foreground placeholder:text-gray-400"
+          />
+        </div>
 
-      {/* Search */}
-      <div className="mb-4 relative">
-        <FiSearch className="absolute left-3 top-3.5 w-4 h-4 text-gray-400" />
-        <input
-          type="text"
-          placeholder="Search invoices..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue"
-        />
-      </div>
-
-      {/* Status Filter */}
-      <div className="mb-6 space-y-2">
-        <p className="text-xs font-black text-gray-400 uppercase tracking-widest">
-          Status
-        </p>
-        <div className="flex gap-2 flex-wrap">
-          {(
-            [
-              { label: "All", value: "ALL" },
-              { label: "Pending", value: InvoiceStatus.PENDING },
-              { label: "Paid", value: InvoiceStatus.PAID },
-              { label: "Expired", value: InvoiceStatus.EXPIRED },
-            ] as const
-          ).map(({ label, value }) => (
-            <button
-              key={value}
-              onClick={() => setFilterStatus(value)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                filterStatus === value
-                  ? "bg-brand-blue text-white"
-                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div
+          role="tablist"
+          aria-label="Invoice status"
+          className="grid grid-cols-4 gap-0.5 p-1 bg-gray-100 rounded-xl"
+        >
+          {STATUS_TABS.map(({ label, value, icon: Icon }) => {
+            const active = filterStatus === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleFilterChange(value)}
+                className={cn(
+                  "inline-flex items-center justify-center gap-1 h-9 px-1 rounded-[9px] text-xs font-bold transition-colors cursor-pointer",
+                  active
+                    ? "bg-white text-brand-blue shadow-xs"
+                    : "text-gray-700 hover:text-gray-900",
+                )}
+              >
+                <Icon
+                  className="w-3.5 h-3.5 shrink-0"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Loading State */}
+      {/* Loading */}
       {isLoading && (
-        <div className="space-y-3">
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="animate-pulse">
-              <div className="h-20 bg-gray-100 rounded-lg" />
-            </div>
+        <div className="p-3 space-y-2 animate-pulse">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-[76px] bg-gray-100 rounded-2xl" />
           ))}
         </div>
       )}
 
-      {/* Empty State */}
-      {!isLoading && filteredInvoices.length === 0 && (
-        <div className="py-8 text-center">
-          <FiFileText className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-          <p className="text-sm text-gray-500 font-medium">
-            {searchQuery ? "No invoices match your search" : "No invoices yet"}
+      {/* Empty */}
+      {!isLoading && pageInvoices.length === 0 && (
+        <div className="py-10 px-6 text-center flex flex-col items-center gap-2">
+          <ReceiptText
+            className="w-10 h-10 text-gray-300"
+            strokeWidth={1.6}
+            aria-hidden="true"
+          />
+          <p className="text-sm font-medium text-gray-600">
+            {searchQuery || filterStatus !== "ALL"
+              ? "No invoices match your search."
+              : "No invoices yet."}
           </p>
         </div>
       )}
 
-      {/* Invoice List */}
-      {!isLoading && filteredInvoices.length > 0 && (
-        <div className="space-y-2">
-          {filteredInvoices.map((invoice: Invoice) => (
-            <button
-              key={invoice.invoiceId}
-              onClick={() => handleInvoiceClick(invoice.invoiceId || "")}
-              className={`w-full p-3 rounded-lg border text-left transition-all ${
-                selectedInvoiceId === invoice.invoiceId
-                  ? "bg-brand-blue/10 border-brand-blue shadow-sm"
-                  : "bg-gray-50 border-gray-200 hover:bg-gray-100"
-              }`}
-            >
-              {/* Invoice Number & Amount */}
-              <div className="flex items-start justify-between gap-2 mb-2">
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-black text-gray-400 uppercase tracking-widest mb-1">
-                    Invoice
-                  </p>
-                  <p className="font-bold text-gray-900 text-sm truncate">
-                    {invoice.invoiceNumber ||
-                      invoice.invoiceId?.substring(0, 8)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  {getStatusIcon(invoice.status || InvoiceStatus.PENDING)}
-                  <span
-                    className={`text-xs font-bold px-2 py-1 rounded border ${getStatusColor(invoice.status || InvoiceStatus.PENDING)}`}
-                  >
-                    {getStatusLabel(invoice.status || InvoiceStatus.PENDING)}
+      {/* Invoice rows */}
+      {!isLoading && pageInvoices.length > 0 && (
+        <ul className="p-2 flex flex-col gap-1">
+          {pageInvoices.map((invoice: Invoice) => {
+            const isSelected = selectedInvoiceId === invoice.invoiceId;
+            return (
+              <li key={invoice.invoiceId}>
+                <button
+                  type="button"
+                  aria-current={isSelected ? "true" : undefined}
+                  onClick={() =>
+                    navigateToInvoice(invoice.invoiceId || "", filterStatus)
+                  }
+                  className={cn(
+                    "w-full flex items-center justify-between gap-3 p-3 rounded-[14px] text-left transition-colors cursor-pointer border-2",
+                    isSelected
+                      ? "border-brand-blue bg-brand-blue-tint"
+                      : "border-transparent hover:bg-gray-50",
+                  )}
+                >
+                  <span className="flex flex-col gap-0.5 min-w-0">
+                    <strong className="text-base font-extrabold leading-5 text-gray-900 tabular-nums">
+                      {formatMoney(
+                        invoice.totalGrossAmount || 0,
+                        invoice.currency || "PLN",
+                      )}
+                    </strong>
+                    <span className="font-mono text-xs font-medium text-gray-600 truncate">
+                      {invoice.invoiceNumber ||
+                        invoice.invoiceId?.substring(0, 10)}
+                    </span>
+                    <span className="text-xs text-gray-500">
+                      {formatInvoiceDate(invoice.createdAt, false)}
+                    </span>
                   </span>
-                </div>
-              </div>
+                  <StatusBadge
+                    kind="invoice"
+                    status={invoice.status || InvoiceStatus.PENDING}
+                    small
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-              {/* Amount & Date */}
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-gray-500">Amount</span>
-                  <span className="font-bold text-gray-900 text-sm">
-                    {formatCurrency(
-                      invoice.totalGrossAmount || 0,
-                      invoice.currency,
-                    )}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-gray-500">Created</span>
-                  <span className="text-xs text-gray-600 font-medium">
-                    {formatInvoiceDate(invoice.createdAt, false)}
-                  </span>
-                </div>
-              </div>
-            </button>
-          ))}
+      {/* Pagination */}
+      {!isLoading && filteredInvoices.length > 0 && (
+        <div className="px-4 pb-4">
+          <Pagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filteredInvoices.length}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[10, 25, 50]}
+            compact
+          />
         </div>
       )}
-    </div>
+    </section>
   );
 };
 
