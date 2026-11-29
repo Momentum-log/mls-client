@@ -37,6 +37,7 @@ import { toDisplayCarrierName } from "@/utils/carrier-branding";
 import { useToast } from "@/hooks/use-toast";
 import { UserAddress } from "@/types/auth";
 import Button from "@/components/ui/button";
+import CopyButton from "@/components/ui/copy-button";
 import { FiCreditCard, FiRefreshCw, FiCheckCircle } from "react-icons/fi";
 
 /**
@@ -47,6 +48,8 @@ interface InvoiceReceiptViewProps {
   invoice: Invoice | InvoiceDetailsApiResponse | null | undefined;
   /** Related shipment ID */
   shipmentId?: string;
+  /** Related shipment tracking number (displayed with a Copy button in the header) */
+  trackingNumber?: string | null;
   /** Whether to render in a condensed layout (for drawer) */
   condensed?: boolean;
   /** Callback when "Update Shipment" is clicked */
@@ -63,6 +66,8 @@ interface InvoiceReceiptViewProps {
   itemQuantity?: number;
   /** Optional service description (auto-generated from shipment data) */
   serviceDescription?: string;
+  /** Hides duplicate expired banners when the parent page already displays them. */
+  hideTopBanner?: boolean;
 }
 
 /**
@@ -83,6 +88,7 @@ interface InvoiceReceiptViewProps {
  */
 export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
   invoice,
+  trackingNumber,
   condensed = false,
   onUpdateShipment,
   onPayNow,
@@ -91,6 +97,7 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
   recipientAddress,
   itemQuantity,
   serviceDescription,
+  hideTopBanner = false,
 }) => {
   // Read once per mount: rendering must not depend on the clock.
   const [now] = useState(() => Date.now());
@@ -263,9 +270,9 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
     new Date(paymentLinkExpiresAt).getTime() < now;
 
   return (
-    <div className={`space-y-6 ${className}`}>
+    <div className={`space-y-4 ${className}`}>
       {/* ── Expiration Countdown Banner ── */}
-      {!paid && paymentLinkExpiresAt && (
+      {!paid && paymentLinkExpiresAt && !(hideTopBanner && isLinkExpired) && (
         <ExpirationCountdown
           expiresAt={paymentLinkExpiresAt}
           variant="banner"
@@ -275,48 +282,65 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
 
       {/* ── Paid Confirmation Banner ── */}
       {paid && (
-        <div className="w-full p-4 rounded-2xl bg-green-50 border border-green-200 flex items-center gap-3">
-          <div className="p-2 bg-green-100 rounded-xl">
-            <FiCheckCircle className="w-5 h-5 text-green-600" />
+        <div className="w-full px-4 py-3 rounded-2xl bg-eco-bg border border-success-bg flex items-center gap-3">
+          <div className="p-1.5 bg-success-bg rounded-xl">
+            <FiCheckCircle className="w-4 h-4 text-success-fg" />
           </div>
-          <div>
-            <p className="text-sm font-bold text-green-900">Payment Received</p>
-            <p className="text-xs text-green-700 font-medium">
-              Paid on{" "}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+            <span className="text-sm font-bold text-success-fg">Payment Received</span>
+            <span className="text-success-fg/80 font-medium">
+              · Paid on{" "}
               {paidAt
                 ? formatInvoiceDate(paidAt, false)
                 : formatInvoiceDate(updatedAt, false)}
-            </p>
+            </span>
             {paidByStaff && (
-              <p className="text-xs text-green-700 font-medium">
-                Paid by Momentum staff
-              </p>
+              <span className="text-success-fg/80 font-medium">
+                · Paid by Momentum staff
+              </span>
             )}
           </div>
         </div>
       )}
 
       {/* ── Receipt Card ── */}
-      <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-3xl border border-gray-200 shadow-xs overflow-hidden">
         {/* Header */}
-        <div className="px-8 py-8 border-b border-gray-100 flex items-start justify-between">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">
+        <div className="px-6 py-5 border-b border-gray-100 flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">
               Invoice
             </p>
-            <h2 className="text-2xl font-mono font-black text-gray-900 tracking-tight mb-3">
-              {invoiceNumber}
-            </h2>
-            <p className="text-sm text-gray-600 font-medium">
-              Issued {formatInvoiceDate(createdAt, false)}
-            </p>
+            <div className="flex items-center gap-2 mb-1">
+              <h2 className="font-mono text-xl font-black text-gray-900 tracking-tight truncate">
+                {invoiceNumber}
+              </h2>
+              {invoiceNumber && (
+                <CopyButton
+                  text={invoiceNumber}
+                  tooltipText="Copy invoice number"
+                />
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600 font-medium">
+              <span>Issued {formatInvoiceDate(createdAt, false)}</span>
+              {trackingNumber && (
+                <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-gray-700">
+                  <span>· {trackingNumber}</span>
+                  <CopyButton
+                    text={trackingNumber}
+                    tooltipText="Copy tracking number"
+                  />
+                </span>
+              )}
+            </div>
           </div>
           <InvoiceStatusBadge status={status} />
         </div>
 
         {/* Seller & Buyer */}
         {!condensed && (
-          <div className="px-8 py-8 border-b border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="px-6 py-5 border-b border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Seller */}
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3">
@@ -364,13 +388,13 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
         )}
 
         {/* Line Items */}
-        <div className="px-8 py-8 border-b border-gray-100">
-          <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-5">
+        <div className="px-6 py-5 border-b border-gray-100">
+          <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3">
             Services
           </p>
 
           {/* Table Header */}
-          <div className="hidden md:grid grid-cols-12 gap-2 text-[10px] font-black uppercase tracking-widest text-gray-400 pb-4 border-b border-gray-100">
+          <div className="hidden md:grid grid-cols-12 gap-2 text-[10px] font-black uppercase tracking-widest text-gray-400 pb-3 border-b border-gray-100">
             <div className="col-span-5">Description</div>
             <div className="col-span-1 text-right">Qty</div>
             <div className="col-span-2 text-right">Net Price</div>
@@ -382,12 +406,12 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
           {displayLineItems.map((item, index: number) => (
             <div
               key={item.lineItemId || index}
-              className="grid grid-cols-1 md:grid-cols-12 gap-2 py-5 border-b border-gray-50 last:border-0"
+              className="grid grid-cols-1 md:grid-cols-12 gap-2 py-3.5 border-b border-gray-50 last:border-0"
             >
               {/* Mobile: stacked */}
               <div className="col-span-5">
                 <p className="font-bold text-gray-900 text-sm">
-                  {item.serviceName || "Logistics"}
+                  {toDisplayCarrierName(item.serviceName) || "MLS Logistics"}
                 </p>
                 <p className="text-xs text-gray-500 font-medium mt-0.5">
                   {serviceDescription || toDisplayCarrierName(item.serviceName)}
@@ -415,8 +439,8 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
         </div>
 
         {/* Totals */}
-        <div className="px-8 py-8 w-full bg-gray-50/50">
-          <div className="w-full space-y-3">
+        <div className="px-6 py-5 w-full bg-gray-50/50">
+          <div className="w-full space-y-2">
             <div className="flex justify-between text-sm">
               <span className="text-gray-600 font-semibold">Net Amount</span>
               <span className="text-gray-800 font-mono font-semibold">
@@ -442,12 +466,12 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
                 Reverse charge – VAT to be accounted for by the customer.
               </p>
             )}
-            <div className="border-t border-gray-200 pt-4 mt-4 flex justify-between items-baseline">
-              <span className="text-lg font-black text-gray-900">
+            <div className="border-t border-gray-200 pt-3 mt-3 flex justify-between items-baseline">
+              <span className="text-base font-black text-gray-900">
                 Total Due
               </span>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-black text-gray-900 font-mono">
+                <span className="text-2xl font-black text-gray-900 font-mono">
                   {formatCurrency(totalGrossAmount ?? 0, normalizedCurrency)}
                 </span>
               </div>
@@ -457,43 +481,34 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
       </div>
 
       {/* ── Action Buttons ── */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row gap-3">
-          {/* Pay Now */}
+      {((showPayBtn && !isLinkExpired) ||
+        (!paid && paymentLinkExpiresAt && !(hideTopBanner && isLinkExpired))) && (
+        <div className="space-y-2">
           {showPayBtn && !isLinkExpired && (
-            <Button
-              variant="primary"
-              size="lg"
-              className="flex-1 h-14 rounded-2xl text-base font-black shadow-lg shadow-brand-blue/20"
-              onClick={handlePayNow}
-            >
-              <FiCreditCard className="mr-2 w-5 h-5" />
-              Pay Now
-            </Button>
+            <div className="flex flex-col sm:flex-row gap-3">
+              <Button
+                variant="primary"
+                size="lg"
+                className="flex-1 h-12 rounded-2xl text-base font-bold"
+                onClick={handlePayNow}
+              >
+                <FiCreditCard className="mr-2 w-5 h-5" />
+                Pay Now
+              </Button>
+            </div>
           )}
 
-          {/* {showPayBtn && isLinkExpired && (
-            <Button
-              variant="outline"
-              size="lg"
-              className="flex-1 h-14 rounded-3xl text-base font-bold cursor-not-allowed!"
-              disabled
-            >
-              Payment Link Expired
-            </Button>
-          )} */}
+          {/* Inline expiration countdown near Pay (omitted when expired & already shown in top bar) */}
+          {!paid && paymentLinkExpiresAt && !(hideTopBanner && isLinkExpired) && (
+            <div className="text-center">
+              <ExpirationCountdown
+                expiresAt={paymentLinkExpiresAt}
+                variant="inline"
+              />
+            </div>
+          )}
         </div>
-
-        {/* Inline expiration countdown near Pay */}
-        {!paid && paymentLinkExpiresAt && (
-          <div className="text-center">
-            <ExpirationCountdown
-              expiresAt={paymentLinkExpiresAt}
-              variant="inline"
-            />
-          </div>
-        )}
-      </div>
+      )}
 
       {/* ── Update Shipment CTA ── */}
       {showUpdateBtn && onUpdateShipment && (

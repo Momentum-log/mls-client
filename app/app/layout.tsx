@@ -1,20 +1,25 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-
-import { SidebarNav } from "@/components/dashboard/sidebar-nav";
-import { MobileHeader } from "@/components/layout/mobile-header";
-import { useAuthStore } from "@/store/auth-store";
 import { useRouter } from "next/navigation";
+import { SidebarNav } from "@/components/dashboard/sidebar-nav";
+import {
+  MobileTopBar,
+  MobileBottomNav,
+} from "@/components/dashboard/mobile-shell";
+import { useAuthStore } from "@/store/auth-store";
 import { getAccessToken } from "@/utils/auth-helper";
-import { cn } from "@/utils/cn";
 import { classifyAuthError } from "@/utils/auth-failure";
 
+/**
+ * Signed-in customer app shell matching DESIGN-HANDOFF §2.1:
+ * 256px white desktop sidebar on gray-50 canvas (max-width 1104px, 28px top / 40px side padding),
+ * switching to a top bar + 5-item bottom tab bar at phone width.
+ */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, updateUser } = useAuthStore();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const isInitializing = React.useRef(false);
   // Snapshotted on mount so the refresh can tell a cold start (no cached
   // profile — a failure means log in again) from a warm one.
@@ -31,8 +36,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       const token = getAccessToken();
       if (!token) {
         setIsLoading(false);
-        // Carry the return path — the login form reads `?redirect=` and would
-        // otherwise drop the user on the dashboard instead of where they were.
         router.push(
           `/login?redirect=${encodeURIComponent(
             window.location.pathname + window.location.search,
@@ -41,7 +44,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // A cached user paints immediately; the refresh below happens behind it.
       if (hasCachedUser.current) {
         setIsLoading(false);
       }
@@ -52,15 +54,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         const response = await getCurrentUser();
         updateUser(response.data.user);
       } catch (error: unknown) {
-        // If it's a network error, the server might be down
         if (error instanceof Error && error.message === "Network Error") {
           console.error(
             "Backend API is unreachable. Please ensure the server is running on port 8000.",
           );
         } else if (classifyAuthError(error) === "SIGN_OUT") {
-          // The interceptor already cleared credentials and started a redirect
-          // carrying the server's `reason`. Pushing our own here would win the
-          // race and strip the explanation off the login page.
           console.error("Session ended", error);
         } else if (!hasCachedUser.current) {
           console.error("Auth check failed", error);
@@ -70,8 +68,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             )}`,
           );
         } else {
-          // A failed refresh behind a cached profile is not worth throwing the
-          // user out over; the next call that needs a live token will 401.
           console.error("Auth refresh failed", error);
         }
       } finally {
@@ -82,63 +78,35 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     };
 
     initAuth();
-    // Runs once per mount. `user` is deliberately not a dependency — it is
-    // written by this effect, and depending on it would re-fire the fetch.
   }, [router, updateUser]);
-
-  // Handle body scroll lock
-  useEffect(() => {
-    if (isMobileMenuOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "unset";
-    }
-    return () => {
-      document.body.style.overflow = "unset";
-    };
-  }, [isMobileMenuOpen]);
 
   if (isLoading && !user) {
     return (
-      <div className="flex items-center justify-center h-screen">
+      <div className="flex items-center justify-center h-screen bg-gray-50 text-sm font-medium text-gray-600">
         Loading...
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col md:flex-row h-screen bg-white">
-      {/* Mobile Header */}
-      <MobileHeader
-        isOpen={isMobileMenuOpen}
-        onToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-      />
+    <div className="flex flex-col md:flex-row h-screen bg-gray-50 text-foreground">
+      {/* Mobile Top Bar */}
+      <MobileTopBar />
 
-      {/* Desktop Sidebar & Mobile Sidebar Overlay */}
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 transform transition-transform duration-300 ease-in-out bg-white md:translate-x-0 md:static md:inset-0",
-          isMobileMenuOpen ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <SidebarNav
-          onClose={() => setIsMobileMenuOpen(false)}
-          className="h-full"
-        />
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:block shrink-0 h-full">
+        <SidebarNav className="h-full" />
       </aside>
 
-      {/* Backdrop for mobile */}
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 md:hidden transition-opacity duration-300"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
-
       {/* Main Content Area */}
-      <main className="flex-1 h-full overflow-y-auto bg-gray-50 transition-all duration-300 shadow-inner">
-        <div className="px-2 py-8 md:p-8">{children}</div>
+      <main className="flex-1 min-w-0 h-full overflow-y-auto bg-gray-50">
+        <div className="w-full px-4 pt-5 pb-28 md:px-6 md:pt-6 md:pb-10">
+          {children}
+        </div>
       </main>
+
+      {/* Mobile Bottom Tab Bar */}
+      <MobileBottomNav />
     </div>
   );
 }

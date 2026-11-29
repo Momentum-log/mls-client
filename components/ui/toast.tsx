@@ -1,35 +1,57 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { Toast, useToast } from "@/hooks/use-toast";
+import { Check, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  FaCheckCircle,
-  FaExclamationCircle,
-  FaInfoCircle,
-  FaTimes,
-  FaExclamationTriangle,
-} from "react-icons/fa";
-
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { Toast, useToast } from "@/hooks/use-toast";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
 const toastVariants = {
-  initial: { opacity: 0, y: -20, scale: 0.9 },
+  initial: { opacity: 0, y: -16, scale: 0.96 },
   animate: { opacity: 1, y: 0, scale: 1 },
-  exit: { opacity: 0, y: -20, scale: 0.9, transition: { duration: 0.2 } },
+  exit: { opacity: 0, y: -16, scale: 0.96, transition: { duration: 0.18 } },
 };
 
-const icons = {
-  success: <FaCheckCircle className="w-6 h-6 text-green-500" />,
-  error: <FaExclamationCircle className="w-6 h-6 text-red-500" />,
-  info: <FaInfoCircle className="w-6 h-6 text-blue-500" />,
-  warning: <FaExclamationTriangle className="w-6 h-6 text-amber-500" />,
-};
+function ToastIcon({ type }: { type?: Toast["type"] }) {
+  switch (type) {
+    case "success":
+      return (
+        <span className="w-7 h-7 rounded-full bg-success-fg text-white inline-flex items-center justify-center shrink-0">
+          <Check className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" />
+        </span>
+      );
+    case "warning":
+      return (
+        <span
+          aria-hidden="true"
+          className="w-7 h-7 rounded-full bg-brand-yellow text-foreground inline-flex items-center justify-center text-sm font-extrabold shrink-0"
+        >
+          !
+        </span>
+      );
+    case "error":
+      return (
+        <span className="w-7 h-7 rounded-full bg-danger text-white inline-flex items-center justify-center shrink-0">
+          <X className="w-3.5 h-3.5" strokeWidth={3} aria-hidden="true" />
+        </span>
+      );
+    case "info":
+    default:
+      return (
+        <span
+          aria-hidden="true"
+          className="w-7 h-7 rounded-full bg-info text-white inline-flex items-center justify-center text-sm font-extrabold shrink-0"
+        >
+          i
+        </span>
+      );
+  }
+}
 
 interface ToastItemProps {
   toast: Toast;
@@ -40,12 +62,9 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast }) => {
   const [isPaused, setIsPaused] = React.useState(false);
   const timeoutRef = React.useRef<NodeJS.Timeout | undefined>(undefined);
   const startTimeRef = React.useRef<number>(0);
-  // Longer messages stay up longer, unless the caller set a duration. A toast
-  // never changes after it is created, so this is read once.
   const initialDuration =
     toast.duration || Math.max(5000, (toast.message?.length || 0) * 50);
   const remainingTimeRef = React.useRef<number>(initialDuration);
-  const [msgDuration, setMsgDuration] = React.useState(initialDuration);
 
   useEffect(() => {
     if (isPaused) {
@@ -66,9 +85,7 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast }) => {
   const handleMouseEnter = () => {
     setIsPaused(true);
     const elapsed = Date.now() - startTimeRef.current;
-    const newRemaining = Math.max(0, remainingTimeRef.current - elapsed);
-    remainingTimeRef.current = newRemaining;
-    setMsgDuration(newRemaining);
+    remainingTimeRef.current = Math.max(0, remainingTimeRef.current - elapsed);
   };
 
   const handleMouseLeave = () => {
@@ -77,6 +94,7 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast }) => {
 
   return (
     <motion.div
+      role={toast.type === "error" ? "alert" : "status"}
       variants={toastVariants}
       initial="initial"
       animate="animate"
@@ -84,76 +102,39 @@ const ToastItem: React.FC<ToastItemProps> = ({ toast }) => {
       layout
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={cn(
-        "relative w-full max-w-sm flex items-start gap-4 p-4 rounded-2xl shadow-2xl overflow-hidden cursor-pointer group",
-        "backdrop-blur-md bg-white/80 border border-white/20 shadow-2xl", // White glass look
-        "text-black! dark:text-black!", // Force black text on white glass, disregarding all other themes
-        "hover:scale-[1.02] active:scale-[0.98] transition-transform duration-200 ease-out" // Subtle interaction
-      )}
+      className="relative w-full max-w-sm flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white border border-gray-200 shadow-xl text-foreground"
     >
-      {/* Type Indicator Line */}
-      <div
-        className={cn(
-          "absolute left-0 top-0 bottom-0 w-1.5",
-          toast.type === "success" && "bg-green-500",
-          toast.type === "error" && "bg-red-500",
-          toast.type === "info" && "bg-blue-500",
-          toast.type === "warning" && "bg-amber-500",
-          !toast.type && "bg-gray-500",
-          "group-hover:w-2 transition-all duration-300" // Expand on hover
-        )}
-      />
+      <ToastIcon type={toast.type} />
 
-      {/* Icon with Hover Animation */}
-      <div className="shrink-0 pt-0.5 group-hover:animate-bounce">
-        {icons[toast.type || "info"]}
-      </div>
-
-      {/* Content */}
       <div className="flex-1 min-w-0">
         {toast.title && (
-          <h4 className="font-bold text-gray-800 text-sm mb-1 line-clamp-1">
+          <h4 className="font-sans font-bold text-gray-900 text-sm leading-5">
             {toast.title}
           </h4>
         )}
-        <p className="text-gray-400  text-sm leading-relaxed max-w-full wrap-break-word font-medium">
+        <p className="text-sm leading-5 font-medium text-gray-700 wrap-break-word">
           {toast.message}
         </p>
       </div>
 
-      {/* Close Button */}
       <button
+        type="button"
+        aria-label="Dismiss notification"
         onClick={(e) => {
           e.stopPropagation();
           removeToast(toast.id);
         }}
-        className="shrink-0 p-1 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+        className="shrink-0 w-8 h-8 rounded-lg inline-flex items-center justify-center text-gray-500 hover:bg-gray-100 hover:text-gray-900 transition-colors cursor-pointer"
       >
-        <FaTimes className="w-3 h-3" />
+        <X className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
       </button>
-
-      {/* Progress Bar (Visualizing Timer) */}
-      {!isPaused && (
-        <motion.div
-          initial={{ scaleX: 1 }}
-          animate={{ scaleX: 0 }}
-          transition={{
-            duration: (msgDuration || 5000) / 1000,
-            ease: "linear",
-          }}
-          className={cn(
-            "absolute bottom-0 left-0 right-0 h-1 origin-left opacity-30",
-            toast.type === "success" && "bg-green-500",
-            toast.type === "error" && "bg-red-500",
-            toast.type === "info" && "bg-blue-500",
-            toast.type === "warning" && "bg-amber-500"
-          )}
-        />
-      )}
     </motion.div>
   );
 };
 
+/**
+ * Floating toast stack matching Modals.dc.html.
+ */
 export const ToastContainer = () => {
   const toasts = useToast((state) => state.toasts);
 

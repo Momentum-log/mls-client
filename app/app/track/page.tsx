@@ -1,7 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { FiPackage, FiInfo } from "react-icons/fi";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  ArrowRight,
+  CreditCard,
+  Package,
+  Search,
+} from "lucide-react";
 import {
   trackShipment,
   getShipmentHistory,
@@ -11,37 +18,39 @@ import { deepTransformData } from "@/utils/data-transform";
 import { useToast } from "@/hooks/use-toast";
 import { useContinueToPay } from "@/hooks/shipments/use-continue-payment";
 import { Shipment, TrackingResponse } from "@/types/shipping";
-
-// Sub-components
-import TrackingSearch from "@/components/tracking/TrackingSearch";
-import TrackingOverview from "@/components/tracking/TrackingOverview";
-import TrackingDetails from "@/components/tracking/TrackingDetails";
-import TrackingTimelineView from "@/components/tracking/TrackingTimelineView";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { fieldClasses } from "@/components/ui/input";
+import { SUPPORT_PHONE_DISPLAY } from "@/components/ui/support-buttons";
 import RecentShipments from "@/components/tracking/RecentShipments";
-
-/**
- * TrackShipmentPage Component
- * Provides a dedicated interface for tracking MLS shipments by ID.
- * Features a search form, recent history in empty state, and a detailed timeline.
- */
-
-import Button from "@/components/ui/button";
-import { isFailed, isUnpaid } from "@/utils/shipment-status";
+import {
+  getProgress,
+  getStatusLabel,
+  isFailed,
+  isUnpaid,
+} from "@/utils/shipment-status";
 import { extractApiError } from "@/utils/error-handler";
+import { cn } from "@/utils/cn";
 
-// ... existing imports
+const STAGES = [
+  { label: "Booked", threshold: 10 },
+  { label: "Picked up", threshold: 40 },
+  { label: "In transit", threshold: 70 },
+  { label: "Delivered", threshold: 100 },
+] as const;
 
 /**
- * TrackShipmentPage Component
- * Provides a dedicated interface for tracking MLS shipments by ID.
- * Features a search form, recent history in empty state, and a detailed timeline.
+ * Signed-in Track page matching Track.dc.html:
+ * Works for any MLS tracking number, separates Momentum status from carrier wording,
+ * and shows unpaid / not-found states cleanly.
  */
 export default function TrackShipmentPage() {
+  const searchParams = useSearchParams();
+  const initialCode = searchParams.get("code") || "";
   const { addToast } = useToast();
   const { continueToPay, isLoading: isPaymentLoading } = useContinueToPay();
 
-  // State management
-  const [trackingId, setTrackingId] = useState("");
+  const [trackingId, setTrackingId] = useState(initialCode);
   const [isResolving, setIsResolving] = useState(false);
   const [trackingResponse, setTrackingResponse] =
     useState<TrackingResponse | null>(null);
@@ -49,15 +58,13 @@ export default function TrackShipmentPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isHistoryLoading, setIsHistoryLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const autoTrackedRef = useRef(false);
 
-  // Fetch recent shipments from history for the empty state
   useEffect(() => {
     async function fetchHistory() {
       try {
         const history = await getShipmentHistory();
-        // Transform history data for branding
         const cleanedHistory = deepTransformData(history);
-        // Limit to latest 5 shipments
         setRecentShipments(cleanedHistory.slice(0, 5));
       } catch (err) {
         console.error("Failed to fetch shipment history:", err);
@@ -68,178 +75,376 @@ export default function TrackShipmentPage() {
     fetchHistory();
   }, []);
 
-  /**
-   * Handles the tracking search
-   * @param idToTrack Optional ID to track (e.g. from history)
-   */
-  const handleTrack = async (idToTrack?: string) => {
-    const id = (idToTrack || trackingId).trim();
-    if (!id) {
-      addToast({
-        message: "Please enter a tracking ID",
-        type: "error",
-      });
-      return;
-    }
-
-    setIsLoading(true);
-    setError(null);
-    setTrackingResponse(null);
-
-    try {
-      const data = await trackShipment(id.toUpperCase());
-
-      // Transform the entire response to ensure branding (FedEx -> MLS) is applied everywhere
-      const cleanedResponse = deepTransformData(data);
-
-      // Check for explicit FAILED status in the response data or shipment status
-      // Note: The backend might return 200 OK but with a failed status in the body
-      if (
-        isFailed(cleanedResponse.shipmentStatus) ||
-        isFailed(cleanedResponse.shipment?.shipmentStatus ?? "")
-      ) {
-        setError(
-          "Tracking information could not be found because the shipment failed. Please contact support.",
-        );
-        setTrackingResponse(null);
-        setIsLoading(false);
+  const handleTrack = useCallback(
+    async (idToTrack?: string) => {
+      const id = (idToTrack ?? trackingId).trim();
+      if (!id) {
+        addToast({
+          message: "Please enter a tracking number",
+          type: "error",
+        });
         return;
       }
 
-      setTrackingResponse(cleanedResponse);
+      setIsLoading(true);
+      setError(null);
+      setTrackingResponse(null);
 
-      if (idToTrack) setTrackingId(idToTrack);
-    } catch (err) {
-      console.error("Tracking error:", err);
-      setError(
-        extractApiError(err).message || "Shipment not found or access denied.",
-      );
-      addToast({
-        message: "Could not find shipment details.",
-        type: "error",
-      });
-    } finally {
-      setIsLoading(false);
+      try {
+        const data = await trackShipment(id.toUpperCase());
+        const cleanedResponse = deepTransformData(data);
+
+        if (
+          isFailed(cleanedResponse.shipmentStatus) ||
+          isFailed(cleanedResponse.shipment?.shipmentStatus ?? "")
+        ) {
+          setError(
+            "Tracking information could not be found because the shipment failed. Please contact support.",
+          );
+          setTrackingResponse(null);
+          setIsLoading(false);
+          return;
+        }
+
+        setTrackingResponse(cleanedResponse);
+        if (idToTrack) setTrackingId(idToTrack);
+      } catch (err) {
+        console.error("Tracking error:", err);
+        setError(
+          extractApiError(err).message || "Shipment not found or access denied.",
+        );
+        addToast({
+          message: "Could not find shipment details.",
+          type: "error",
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [trackingId, addToast],
+  );
+
+  useEffect(() => {
+    if (initialCode && !autoTrackedRef.current) {
+      autoTrackedRef.current = true;
+      handleTrack(initialCode);
     }
-  };
+  }, [initialCode, handleTrack]);
 
   const isCreatedStatus =
     isUnpaid(trackingResponse?.shipmentStatus ?? "") ||
     isUnpaid(trackingResponse?.shipment?.shipmentStatus ?? "");
 
-  return (
-    <div className="container mx-auto py-8 max-w-4xl px-4">
-      {/* Header & Search Form */}
-      <TrackingSearch
-        trackingId={trackingId}
-        setTrackingId={setTrackingId}
-        handleTrack={() => handleTrack()}
-        isLoading={isLoading}
-      />
+  const progress = trackingResponse
+    ? getProgress(
+        trackingResponse.shipment?.shipmentStatus ||
+          trackingResponse.shipmentStatus ||
+          "",
+      )
+    : 0;
 
-      {/* Main Content Area */}
-      <div className="min-h-[400px]">
+  return (
+    <div className="flex flex-col gap-5">
+      {/* Header */}
+      <header className="flex flex-col gap-1.5">
+        <h1 className="font-sans text-2xl md:text-[30px] font-bold leading-9 tracking-tight text-gray-900">
+          Track a shipment
+        </h1>
+        <p className="text-[15px] leading-[22px] text-gray-600">
+          Works for any MLS number, including parcels someone else sent you.
+          Your own shipments also live in{" "}
+          <Link
+            href="/app/shipments"
+            className="font-bold text-brand-blue hover:text-brand-blue-dark"
+          >
+            My shipments
+          </Link>
+          .
+        </p>
+      </header>
+
+      {/* Search form */}
+      <form
+        role="search"
+        aria-label="Track by number"
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleTrack();
+        }}
+        className={cn(
+          fieldClasses,
+          "h-auto p-1.5 rounded-2xl max-w-[720px] items-center gap-2",
+        )}
+      >
+        <label htmlFor="track-number-input" className="sr-only">
+          Tracking number
+        </label>
+        <input
+          id="track-number-input"
+          type="search"
+          value={trackingId}
+          onChange={(e) => setTrackingId(e.target.value)}
+          placeholder="Enter MLS tracking number"
+          className="flex-1 min-w-0 h-11 px-3.5 bg-transparent border-0 outline-none font-mono text-base font-semibold text-foreground placeholder:font-sans placeholder:font-normal placeholder:text-gray-400"
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          size="md"
+          isLoading={isLoading}
+          iconLeft={<Search strokeWidth={2} />}
+          className="h-11 px-5 shrink-0"
+        >
+          Track
+        </Button>
+      </form>
+
+      {/* Content */}
+      <div className="min-h-[360px]">
         {isLoading ? (
-          /* Loading Skeleton */
-          <div className="space-y-6 animate-pulse">
-            <div className="h-32 bg-gray-100 rounded-2xl" />
-            <div className="h-64 bg-gray-100 rounded-2xl" />
+          <div className="space-y-5 animate-pulse">
+            <div className="h-44 bg-gray-200/70 rounded-3xl" />
+            <div className="h-64 bg-gray-200/70 rounded-3xl" />
           </div>
         ) : error ? (
-          /* Error State */
-          <div className="bg-red-50 border border-red-100 p-8 rounded-2xl text-center">
-            <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
-              <FiInfo className="w-8 h-8" />
-            </div>
-            <h3 className="text-xl font-bold text-red-900 mb-2">
-              Oops! something went wrong
-            </h3>
-            <p className="text-red-700 font-medium">{error}</p>
+          <div className="bg-white border border-gray-200 rounded-3xl p-6 flex flex-col gap-2 max-w-2xl">
+            <strong className="text-base font-bold text-gray-900">
+              Shipment not found or access denied
+            </strong>
+            <p className="text-sm text-gray-600">{error}</p>
+            <p className="text-sm text-gray-600">
+              Check it starts with MLS- and has no spaces. Still stuck? WhatsApp{" "}
+              <a
+                href="https://wa.me/48579306288"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-brand-blue hover:text-brand-blue-dark"
+              >
+                {SUPPORT_PHONE_DISPLAY}
+              </a>
+              .
+            </p>
           </div>
         ) : isCreatedStatus && trackingResponse ? (
-          /* Created / Payment Pending State */
-          <div className="bg-blue-50 border border-blue-100 p-8 rounded-2xl text-center">
-            <div className="w-16 h-16 bg-blue-100 text-brand-blue rounded-full flex items-center justify-center mx-auto mb-4">
-              <FiInfo className="w-8 h-8" />
+          <div className="bg-white border border-brand-yellow rounded-3xl p-6 flex flex-col gap-4 max-w-2xl">
+            <div>
+              <StatusBadge status="CREATED" small />
             </div>
-            <h3 className="text-xl font-bold text-brand-blue mb-2">
-              Payment Required
-            </h3>
-            <p className="text-blue-700 font-medium mb-6 max-w-lg mx-auto">
-              This shipment is in your list, but you have not paid for it.
-              Please pay for the shipment to enable tracking. Continue to
-              complete the shipment.
+            <p className="text-sm text-gray-700">
+              <strong className="text-gray-900">Unpaid:</strong> awaiting
+              payment. Pay to confirm the booking before the invoice expires.
             </p>
+            <div>
+              <Button
+                variant="primary"
+                size="md"
+                iconLeft={<CreditCard strokeWidth={2} />}
+                onClick={async () => {
+                  let id =
+                    trackingResponse.shipment?.id ||
+                    trackingResponse.shipment?.customTrackingNumber ||
+                    trackingResponse.trackingNumber;
 
-            <Button
-              onClick={async () => {
-                let id =
-                  trackingResponse.shipment?.id ||
-                  trackingResponse.shipment?.customTrackingNumber ||
-                  trackingResponse.trackingNumber;
-
-                // Fallback: If we don't have a valid ID (likely UUID), try to resolve it from the tracking number
-                // for cases where tracking response is minimal (e.g. CREATED status)
-                if (!trackingResponse.shipment?.id && trackingId) {
-                  try {
-                    setIsResolving(true);
-                    const fullShipment = await getShipment(trackingId);
-                    if (fullShipment?.id) {
-                      id = fullShipment.id;
+                  if (!trackingResponse.shipment?.id && trackingId) {
+                    try {
+                      setIsResolving(true);
+                      const fullShipment = await getShipment(trackingId);
+                      if (fullShipment?.id) {
+                        id = fullShipment.id;
+                      }
+                    } catch (err) {
+                      console.error("Failed to resolve shipment ID:", err);
+                      addToast({
+                        message:
+                          "Could not resolve shipment details for payment. Please contact support.",
+                        type: "error",
+                      });
+                    } finally {
+                      setIsResolving(false);
                     }
-                  } catch (err) {
-                    console.error("Failed to resolve shipment ID:", err);
-                    addToast({
-                      message:
-                        "Could not resolve shipment details for payment. Please contact support.",
-                      type: "error",
-                    });
-                  } finally {
-                    setIsResolving(false);
                   }
-                }
 
-                if (id) continueToPay(id);
-              }}
-              isLoading={isPaymentLoading || isResolving}
-              disabled={isLoading || isPaymentLoading || isResolving}
-            >
-              Pay for Shipment
-            </Button>
+                  if (id) continueToPay(id);
+                }}
+                isLoading={isPaymentLoading || isResolving}
+                disabled={isLoading || isPaymentLoading || isResolving}
+              >
+                Continue to payment
+              </Button>
+            </div>
           </div>
         ) : trackingResponse ? (
-          /* Results Display: Follows TrackingResponse interface strictly */
-          <div className="space-y-6">
-            {/* Status Overview Card */}
-            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
-              <div className="flex flex-col gap-6">
-                <TrackingOverview trackingResponse={trackingResponse} />
-                {trackingResponse.shipment && (
-                  <TrackingDetails shipment={trackingResponse.shipment} />
+          <section
+            aria-labelledby="track-overview-h"
+            className="bg-white border border-gray-200 rounded-3xl p-6 flex flex-col gap-5"
+          >
+            {/* Overview header */}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <span className="font-mono text-[13px] font-medium text-gray-500">
+                  {trackingResponse.trackingNumber}
+                  {trackingResponse.shipment ? " · your shipment" : ""}
+                </span>
+                <h2
+                  id="track-overview-h"
+                  className="font-sans text-2xl font-bold leading-8 tracking-tight text-gray-900"
+                >
+                  {trackingResponse.shipment?.dropoffAddress?.city
+                    ? `${getStatusLabel(trackingResponse.shipmentStatus)} — ${trackingResponse.shipment.dropoffAddress.city}`
+                    : getStatusLabel(trackingResponse.shipmentStatus)}
+                </h2>
+                {trackingResponse.carrierStatus && (
+                  <span className="self-start mt-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700">
+                    Carrier wording: &ldquo;{trackingResponse.carrierStatus}&rdquo;
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <StatusBadge status={trackingResponse.shipmentStatus} />
+                {trackingResponse.shipment?.id && (
+                  <Link
+                    href={`/app/shipments/${trackingResponse.shipment.customTrackingNumber || trackingResponse.shipment.id}`}
+                    className="inline-flex items-center gap-1 text-sm font-bold text-brand-blue hover:text-brand-blue-dark"
+                  >
+                    <span>Open shipment</span>
+                    <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                  </Link>
                 )}
               </div>
             </div>
 
-            {/* Shipment Timeline */}
-            <TrackingTimelineView trackingResponse={trackingResponse} />
-          </div>
-        ) : (
-          /* Empty State */
-          <div className="space-y-12">
-            <div className="text-center py-16 bg-gray-50/50 rounded-3xl border border-dashed border-gray-200">
-              <div className="w-20 h-20 bg-white shadow-sm border border-gray-100 text-brand-blue rounded-3xl flex items-center justify-center mx-auto mb-6 transform -rotate-6">
-                <FiPackage className="w-10 h-10" />
+            {/* 4-stage progress bar */}
+            <div className="flex flex-col gap-2">
+              <div
+                aria-hidden="true"
+                className="grid grid-cols-4 gap-1.5"
+              >
+                {STAGES.map((stage) => (
+                  <span
+                    key={stage.label}
+                    className={cn(
+                      "h-1.5 rounded-full",
+                      progress >= stage.threshold
+                        ? "bg-brand-blue"
+                        : "bg-gray-200",
+                    )}
+                  />
+                ))}
               </div>
-              <h3 className="text-2xl font-black text-gray-900 mb-2 tracking-tight">
-                Ready to Track?
-              </h3>
-              <p className="text-gray-500 max-w-sm mx-auto font-medium">
-                Enter Your MLS ID above to see your package&apos;s journey in
-                real-time.
+              <div className="grid grid-cols-4 gap-1.5 text-xs sm:text-[13px] font-semibold text-gray-600">
+                {STAGES.map((stage) => (
+                  <span
+                    key={stage.label}
+                    className={cn(
+                      progress >= stage.threshold && "text-brand-blue",
+                    )}
+                  >
+                    {stage.label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Timeline + Summary */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-5 border-t border-gray-100">
+              <ol className="lg:col-span-2 flex flex-col">
+                {trackingResponse.timeline && trackingResponse.timeline.length > 0 ? (
+                  trackingResponse.timeline.map((event, idx) => {
+                    const isFirst = idx === 0;
+                    const isLast = idx === trackingResponse.timeline.length - 1;
+                    return (
+                      <li key={idx} className="flex gap-3.5">
+                        <div className="flex flex-col items-center">
+                          <span
+                            className={cn(
+                              "w-3.5 h-3.5 rounded-full mt-1 shrink-0",
+                              isFirst
+                                ? "bg-brand-blue ring-4 ring-info-bg"
+                                : "bg-field-ring",
+                            )}
+                          />
+                          {!isLast && (
+                            <span className="flex-1 w-0.5 bg-gray-200 my-1" />
+                          )}
+                        </div>
+                        <div className={cn("flex flex-col gap-1", !isLast && "pb-5")}>
+                          <strong className="text-[15px] font-bold text-gray-900">
+                            {event.description || event.status || "Update"}
+                          </strong>
+                          <span className="text-[13px] font-medium text-gray-500">
+                            {[
+                              event.date
+                                ? new Date(event.date).toLocaleString(
+                                    "en-GB",
+                                    {
+                                      day: "numeric",
+                                      month: "short",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    },
+                                  )
+                                : null,
+                              event.location,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })
+                ) : (
+                  <li className="text-sm text-gray-600">
+                    No carrier scan events yet. Updates appear here as soon as
+                    the parcel is scanned.
+                  </li>
+                )}
+              </ol>
+
+              {trackingResponse.shipment && (
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 content-start text-sm">
+                  <dt className="text-gray-500">From</dt>
+                  <dd className="font-semibold text-gray-900 text-right">
+                    {[
+                      trackingResponse.shipment.pickupAddress?.city,
+                      trackingResponse.shipment.pickupAddress?.countryCode,
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "—"}
+                  </dd>
+                  <dt className="text-gray-500">To</dt>
+                  <dd className="font-semibold text-gray-900 text-right">
+                    {[
+                      trackingResponse.shipment.dropoffAddress?.city,
+                      trackingResponse.shipment.dropoffAddress?.countryCode,
+                    ]
+                      .filter(Boolean)
+                      .join(", ") || "—"}
+                  </dd>
+                  <dt className="text-gray-500">Service</dt>
+                  <dd className="font-semibold text-gray-900 text-right">
+                    {trackingResponse.shipment.serviceName || "MLS Standard"}
+                  </dd>
+                </dl>
+              )}
+            </div>
+          </section>
+        ) : (
+          <div className="flex flex-col gap-8">
+            <div className="text-center py-14 px-6 bg-white rounded-3xl border border-dashed border-gray-300 flex flex-col items-center gap-3">
+              <span className="w-14 h-14 rounded-2xl bg-brand-blue-tint text-brand-blue inline-flex items-center justify-center">
+                <Package className="w-7 h-7" strokeWidth={1.8} aria-hidden="true" />
+              </span>
+              <h2 className="font-sans text-xl font-bold text-gray-900">
+                Enter an MLS tracking number above
+              </h2>
+              <p className="text-sm text-gray-600 max-w-sm">
+                See Momentum&apos;s status, carrier scans, and delivery progress
+                in real time.
               </p>
             </div>
 
-            {/* Recent Shipments Section */}
             {!isHistoryLoading && (
               <RecentShipments
                 shipments={recentShipments}

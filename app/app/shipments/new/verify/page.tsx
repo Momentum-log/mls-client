@@ -2,23 +2,29 @@
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  AlertCircle,
+  Check,
+  HelpCircle,
+  Package,
+  RotateCcw,
+} from "lucide-react";
 import { verifyPayment } from "@/api/payments";
 import { VerifyPaymentResponse } from "@/types/payments";
-import Button from "@/components/ui/button";
-import {
-  FiCheckCircle,
-  FiXCircle,
-  FiAlertCircle,
-  FiArrowRight,
-  FiClock,
-} from "react-icons/fi";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { SupportButtons } from "@/components/ui/support-buttons";
 import CopyButton from "@/components/ui/copy-button";
 import { extractApiError } from "@/utils/error-handler";
-import Link from "next/link";
 
 /** PayU can sit in PENDING for a while; stop polling after about two minutes. */
 const MAX_PENDING_POLLS = 24;
 
+/**
+ * Payment verification screen matching PaymentStates.dc.html (2a states):
+ * Confirming, PayU still processing ("Don't pay again"), Success, and Payment failed.
+ */
 export default function VerifyPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -26,13 +32,12 @@ export default function VerifyPage() {
   const shipmentId = searchParams.get("shipment_id");
   const orderId = searchParams.get("order_id");
 
-  const hasSession = !!sessionId || !!shipmentId || !!orderId;
+  const hasSession = Boolean(sessionId || shipmentId || orderId);
 
   const [loading, setLoading] = useState(hasSession);
   const [result, setResult] = useState<VerifyPaymentResponse | null>(null);
   const [pollsExhausted, setPollsExhausted] = useState(false);
 
-  // Prevent double invocation in strict mode
   const hasCalled = useRef(false);
   const pendingPolls = useRef(0);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -44,9 +49,6 @@ export default function VerifyPage() {
     [],
   );
 
-  // Verifies, polling while PayU answers PENDING. PENDING means PayU is still
-  // processing and the customer may already have paid, so it is asked again
-  // after the delay the server gives and never shown as a failure.
   const runVerification = useCallback(async (): Promise<void> => {
     for (;;) {
       let data: VerifyPaymentResponse;
@@ -71,8 +73,6 @@ export default function VerifyPage() {
         break;
       }
       pendingPolls.current += 1;
-      // A cleared timer (unmount, or a manual re-check) never resolves, which
-      // ends this loop.
       await new Promise((resolve) => {
         pollTimer.current = setTimeout(
           resolve,
@@ -83,7 +83,6 @@ export default function VerifyPage() {
     setLoading(false);
   }, [searchParams]);
 
-  // "Try Again" / "Check Again": start a fresh round of polling.
   const handleVerify = useCallback(() => {
     if (pollTimer.current) clearTimeout(pollTimer.current);
     pendingPolls.current = 0;
@@ -95,202 +94,206 @@ export default function VerifyPage() {
   useEffect(() => {
     if (!hasSession || hasCalled.current) return;
     hasCalled.current = true;
-
     runVerification();
   }, [hasSession, runVerification]);
 
-  // Defensive Check: Valid success means STATUS is SUCCESS AND Tracking Number exists
-  const isSuccess = result?.status === "SUCCESS" && !!result?.trackingNumber;
+  const isSuccess = result?.status === "SUCCESS" && Boolean(result?.trackingNumber);
   const isPending = result?.status === "PENDING";
-  // Stripe returns only `session_id`; the tracking number opens the same
-  // shipment, since get-shipment accepts either.
   const shipmentRef = shipmentId || result?.trackingNumber;
 
-  // Give the user a moment to see the confirmation, then take them straight
-  // into the shipment they just paid for.
   useEffect(() => {
     if (!isSuccess) return;
-
     const timer = setTimeout(() => {
-      router.push(shipmentRef ? `/app/shipments/${shipmentRef}` : "/app/shipments");
+      router.push(
+        shipmentRef ? `/app/shipments/${shipmentRef}` : "/app/shipments",
+      );
     }, 1800);
-
     return () => clearTimeout(timer);
   }, [isSuccess, shipmentRef, router]);
 
   if (!hasSession) {
     return (
-      <div className="flex items-center justify-center py-2">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center border border-gray-100">
-          <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-6">
-            <FiAlertCircle className="w-8 h-8 text-red-500" />
-          </div>
-          <h2 className="text-2xl font-black text-gray-900 mb-2 font-work-sans">
-            Invalid Session
-          </h2>
-          <p className="text-gray-600 mb-8 font-medium">
+      <div className="max-w-md mx-auto py-12">
+        <section className="bg-white border border-gray-200 rounded-3xl p-8 text-center flex flex-col items-center gap-4">
+          <span className="w-12 h-12 rounded-[14px] bg-danger-bg text-danger-fg inline-flex items-center justify-center">
+            <AlertCircle className="w-6 h-6" strokeWidth={2} aria-hidden="true" />
+          </span>
+          <h1 className="font-sans text-2xl font-bold text-gray-900">
+            Invalid session
+          </h1>
+          <p className="text-sm text-gray-600">
             We couldn&apos;t identify your payment session. Please return to the
             dashboard.
           </p>
-          <Link href="/app/dashboard">
-            <Button variant="primary" size="lg" className="w-full rounded-xl">
-              Go to Dashboard
+          <Link href="/app/dashboard" className="w-full pt-2">
+            <Button variant="primary" size="lg" className="w-full">
+              Go to dashboard
             </Button>
           </Link>
-        </div>
+        </section>
       </div>
     );
   }
 
   if (isPending) {
     return (
-      <div className="flex items-center justify-center py-2">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center border border-gray-100">
-          {pollsExhausted ? (
-            <FiClock className="w-12 h-12 text-brand-blue mx-auto mb-4" />
-          ) : (
-            <div className="w-12 h-12 border-4 border-brand-blue border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          )}
-          <h2 className="text-xl font-black text-gray-900 tracking-tight">
+      <div className="max-w-lg mx-auto py-12">
+        <section
+          aria-label="PayU still processing"
+          className="bg-white border border-brand-yellow rounded-3xl p-7 flex flex-col gap-4"
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <StatusBadge kind="invoice" status="PENDING" small />
+            <h1 className="font-sans text-lg font-bold text-gray-900">
+              PayU hasn&apos;t confirmed it yet
+            </h1>
+          </div>
+          <p className="text-sm leading-6 text-gray-700">
+            <strong className="text-gray-900">Don&apos;t pay again.</strong>{" "}
             {pollsExhausted
-              ? "Payment Still Processing"
-              : "Confirming Your Payment..."}
-          </h2>
-          <p className="text-gray-500 mt-2 font-medium">
-            {pollsExhausted
-              ? "PayU hasn't confirmed it yet. Don't pay again: we'll email you as soon as it's through, and your shipment will update on its own."
-              : "PayU is still processing your payment. This page updates by itself."}
+              ? "We’ll email you as soon as PayU confirms, and your shipment will update on its own."
+              : "This page updates by itself, and we’ll email you as soon as PayU confirms."}
           </p>
+          {!pollsExhausted && (
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-500">
+              <span className="w-4 h-4 border-2 border-brand-blue border-t-transparent rounded-full animate-spin" />
+              <span>Checking status automatically…</span>
+            </div>
+          )}
           {pollsExhausted && (
-            <div className="mt-6 space-y-3">
+            <div className="flex flex-wrap gap-2 pt-1">
               <Button
                 variant="primary"
-                className="w-full rounded-xl"
+                size="sm"
+                iconLeft={<RotateCcw strokeWidth={2} />}
                 onClick={handleVerify}
               >
-                Check Again
+                Check again
               </Button>
-              <Link href={shipmentRef ? `/app/shipments/${shipmentRef}` : "/app/shipments"}>
-                <Button variant="ghost" className="w-full rounded-xl">
-                  Go to My Shipment
+              <Link
+                href={
+                  shipmentRef
+                    ? `/app/shipments/${shipmentRef}`
+                    : "/app/shipments"
+                }
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  iconLeft={<Package strokeWidth={2} />}
+                >
+                  Go to shipment
                 </Button>
               </Link>
             </div>
           )}
-        </div>
+        </section>
       </div>
     );
   }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-2">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 text-center border border-gray-100">
-          <div className="w-12 h-12 border-4 border-brand-blue border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <h2 className="text-xl font-black text-gray-900 tracking-tight">
-            Finalizing Shipment...
-          </h2>
-          <p className="text-gray-500 mt-2 font-medium">
-            Securing your label and tracking number.
+      <div className="max-w-md mx-auto py-12">
+        <section
+          aria-label="Confirming"
+          className="bg-white border border-gray-200 rounded-3xl p-8 text-center flex flex-col items-center gap-3"
+        >
+          <span
+            aria-hidden="true"
+            className="w-11 h-11 rounded-full border-4 border-info-bg border-t-brand-blue animate-spin"
+          />
+          <h1 className="font-sans text-lg font-bold text-gray-900">
+            Confirming your payment…
+          </h1>
+          <p className="text-sm text-gray-600">
+            This usually takes a few seconds.
           </p>
-        </div>
+        </section>
+      </div>
+    );
+  }
+
+  if (isSuccess) {
+    return (
+      <div className="max-w-lg mx-auto py-8">
+        <section className="bg-white border border-gray-200 rounded-3xl overflow-hidden">
+          <div className="p-8 bg-eco-bg border-b border-success-bg flex flex-col items-center text-center gap-3">
+            <span className="w-16 h-16 rounded-full bg-success-fg text-white inline-flex items-center justify-center">
+              <Check className="w-8 h-8" strokeWidth={2.6} aria-hidden="true" />
+            </span>
+            <h1 className="font-sans text-2xl md:text-[28px] font-bold text-gray-900">
+              Payment received. You&apos;re booked.
+            </h1>
+            <div className="inline-flex items-center gap-2 font-mono text-sm font-semibold text-gray-700">
+              <span>{result?.trackingNumber}</span>
+              {result?.trackingNumber && (
+                <CopyButton text={result.trackingNumber} />
+              )}
+            </div>
+          </div>
+          <div className="p-6 flex flex-col items-center gap-3 text-center">
+            <span className="w-5 h-5 border-2 border-brand-blue border-t-transparent rounded-full animate-spin" />
+            <p className="text-sm font-medium text-gray-600">
+              Taking you to your shipment now…
+            </p>
+          </div>
+        </section>
       </div>
     );
   }
 
   return (
-    <div className="flex items-center justify-center py-2">
-      <div className="max-w-lg w-full bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-100">
-        {isSuccess ? (
-          // SUCCESS STATE
-          <div className="p-8 text-center">
-            <div className="w-20 h-20 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-8 animate-bounce-slow">
-              <FiCheckCircle className="w-10 h-10 text-green-500" />
-            </div>
+    <div className="max-w-lg mx-auto py-12">
+      <section
+        aria-label="Payment failed"
+        className="bg-white border border-danger-tint rounded-3xl p-7 flex flex-col gap-4"
+      >
+        <div>
+          <StatusBadge status="PAYMENT_FAILED" small />
+        </div>
+        <h1 className="font-sans text-xl font-bold text-gray-900">
+          We couldn&apos;t process your payment
+        </h1>
+        <p className="text-sm text-gray-700">
+          {result?.message ||
+            "No charges were made. Try again or choose another method."}
+        </p>
 
-            <h1 className="text-3xl font-black text-gray-900 mb-3 tracking-tight font-work-sans">
-              Shipment Confirmed!
-            </h1>
-            <p className="text-gray-500 mb-8 font-medium">
-              Taking you to your shipment now.
-            </p>
+        <div className="p-3.5 rounded-xl bg-gray-50 text-xs text-gray-600">
+          Reference:{" "}
+          <span className="font-mono font-semibold text-gray-900">
+            {(sessionId || shipmentId || orderId || "N/A").slice(0, 16)}
+          </span>
+        </div>
 
-            {/* Tracking Info Card */}
-            <div className="bg-gray-50 rounded-2xl p-6 mb-8 text-left border border-gray-100 shadow-inner">
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-black uppercase tracking-widest text-gray-400">
-                  Tracking Number
-                </span>
-                <span className="bg-brand-blue/10 text-brand-blue text-[10px] font-bold px-2 py-1 rounded-full uppercase">
-                  MLS Express
-                </span>
-              </div>
-              <div className="flex items-center justify-between group">
-                <span className="text-xl md:text-2xl font-black text-gray-900 font-mono tracking-tight">
-                  {result?.trackingNumber}
-                </span>
-                <CopyButton text={result?.trackingNumber || ""} />
-              </div>
-            </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            iconLeft={<RotateCcw strokeWidth={2} />}
+            onClick={handleVerify}
+          >
+            Try again
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconLeft={<HelpCircle strokeWidth={2} />}
+            onClick={() => router.push("/app/dashboard")}
+          >
+            Back to dashboard
+          </Button>
+        </div>
 
-            <div className="flex flex-col items-center gap-3 text-gray-400">
-              <div className="h-6 w-6 border-2 border-brand-blue border-t-transparent rounded-full animate-spin"></div>
-              <p className="text-sm font-medium">
-                Redirecting you to your shipment&hellip;
-              </p>
-            </div>
-          </div>
-        ) : (
-          // FAILURE STATE
-          <div className="p-8 text-center">
-            <div className="w-20 h-20 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-8">
-              <FiXCircle className="w-10 h-10 text-red-500" />
-            </div>
-
-            <h1 className="text-3xl font-black text-gray-900 mb-3 tracking-tight font-work-sans">
-              Payment Failed
-            </h1>
-            <p className="text-gray-500 mb-8 font-medium px-4">
-              {result?.message ||
-                "We couldn't process your payment. No charges were made."}
-            </p>
-
-            <div className="bg-red-50 border border-red-100 rounded-xl p-4 mb-8 text-left">
-              <div className="flex items-start gap-3">
-                <FiAlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-                <div>
-                  <h4 className="text-sm font-bold text-red-900">Need Help?</h4>
-                  <p className="text-xs text-red-700 mt-1">
-                    Identifier:{" "}
-                    <span className="font-mono bg-white/50 px-1 rounded">
-                      {(sessionId || shipmentId || orderId || "N/A").slice(0, 12)}...
-                    </span>
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <Button
-                variant="primary"
-                size="lg"
-                onClick={handleVerify}
-                className="w-full h-14 rounded-xl text-lg shadow-lg shadow-brand-blue/20"
-              >
-                Try Again <FiArrowRight className="ml-2" />
-              </Button>
-
-              <Button
-                variant="ghost"
-                onClick={() => router.push("/app/dashboard")}
-                className="w-full h-12 rounded-xl text-gray-500 hover:text-gray-900"
-              >
-                Return to Dashboard
-              </Button>
-            </div>
-          </div>
-        )}
-      </div>
+        <div className="pt-3 border-t border-gray-100">
+          <SupportButtons
+            trackingNumber={shipmentRef || null}
+            channels={["whatsapp", "email", "call"]}
+            variant="grid"
+          />
+        </div>
+      </section>
     </div>
   );
 }

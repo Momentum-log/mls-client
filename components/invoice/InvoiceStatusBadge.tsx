@@ -1,20 +1,20 @@
 /**
  * Invoice Status Badge Component
  *
- * Small reusable badge showing invoice status with color-coded styling.
+ * Thin wrapper around `StatusBadge` (`kind="invoice"`) so every invoice status
+ * badge shares the Momentum solid-fill palette (with EXPIRED in danger red).
  *
  * @module components/invoice/InvoiceStatusBadge
  */
 
 import React from "react";
 import { InvoiceStatus } from "@/types/invoice";
-import { getInvoiceStatusLabel } from "@/utils/invoice-helper";
-import { cn } from "@/utils/cn";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 /**
  * Props for InvoiceStatusBadge component
  */
-interface InvoiceStatusBadgeProps {
+export interface InvoiceStatusBadgeProps {
   /** Invoice status to display */
   status: InvoiceStatus | string;
   /** Optional additional CSS classes */
@@ -26,55 +26,21 @@ interface InvoiceStatusBadgeProps {
 }
 
 /**
- * Badge component for displaying invoice status
- *
- * Shows status with color-coded background:
- * - PENDING: Yellow/Warning
- * - EXPIRED: Gray/Muted
- * - PAID: Green/Success
- *
- * @example
- * ```tsx
- * <InvoiceStatusBadge status={InvoiceStatus.PENDING} />
- * <InvoiceStatusBadge status={InvoiceStatus.PAID} small />
- * ```
+ * Displays an invoice status badge (PENDING yellow, EXPIRED danger red, PAID brand blue).
  */
 export const InvoiceStatusBadge: React.FC<InvoiceStatusBadgeProps> = ({
   status,
   className,
   label,
   small = false,
-}) => {
-  const displayLabel = label || getInvoiceStatusLabel(status);
-
-  // Map status colors to CSS classes
-  const getStatusClass = () => {
-    switch (status) {
-      case InvoiceStatus.PENDING:
-        return "bg-brand-yellow/15 text-foreground border border-brand-yellow/40";
-      case InvoiceStatus.EXPIRED:
-        return "bg-accent-light/25 text-accent-dark border border-accent-light";
-      case InvoiceStatus.PAID:
-        return "bg-brand-blue/15 text-brand-blue border border-brand-blue/35";
-      default:
-        return "bg-accent-light/20 text-foreground border border-accent-light";
-    }
-  };
-
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full font-medium",
-        small ? "px-2 py-1 text-xs" : "px-3 py-1 text-sm",
-        getStatusClass(),
-        className,
-      )}
-      role="status"
-      aria-label={`Invoice status: ${displayLabel}`}
-    >
-      {displayLabel}
-    </span>
-  );
-};
+}) => (
+  <StatusBadge
+    kind="invoice"
+    status={status}
+    label={label}
+    small={small}
+    className={className}
+  />
+);
 
 InvoiceStatusBadge.displayName = "InvoiceStatusBadge";

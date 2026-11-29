@@ -1,50 +1,93 @@
 import * as React from "react";
+import { cn } from "@/utils/cn";
 
-import { cn } from "@/utils/cn"; // Assuming cn utility exists, check utils
+/**
+ * Shared double-border field classes matching DESIGN-HANDOFF §2.2.
+ * Reused by inputs, selects, textareas, search boxes, and code-digit inputs.
+ */
+export const fieldClasses =
+  "flex h-12 w-full rounded-xl border-2 border-brand-blue bg-white px-4 py-3 text-sm text-foreground placeholder:text-gray-400 shadow-[0_0_0_3px_var(--color-white),0_0_0_5px_var(--color-field-ring)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-white),0_0_0_6px_var(--color-field-ring-focus)] disabled:cursor-not-allowed disabled:opacity-50 transition-shadow duration-200";
 
+/**
+ * Error-state modifier for double-border fields (DESIGN-HANDOFF §2.2).
+ */
+export const fieldErrorClasses =
+  "border-danger shadow-[0_0_0_3px_var(--color-white),0_0_0_5px_var(--color-danger-tint)] focus-visible:shadow-[0_0_0_3px_var(--color-white),0_0_0_6px_var(--color-danger)]";
+
+/**
+ * Returns double-border field classes with optional error styling.
+ *
+ * @param hasError - Whether the field is currently in an invalid state
+ * @param extra - Optional extra class names to merge
+ * @returns Combined Tailwind class string
+ */
+export function getFieldClasses(hasError?: boolean, extra?: string): string {
+  return cn(fieldClasses, hasError && fieldErrorClasses, extra);
+}
+
+/**
+ * Props for the Momentum Input component.
+ */
 export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
-  /**
-   * Optional field label rendered above the input.
-   * Matches the label treatment used by `components/ui/select.tsx`.
-   */
+  /** Optional field label rendered above the input and linked by id. */
   label?: string;
-  /** Class names applied to the wrapper when a `label` is present. */
+  /** Optional validation error message rendered below the input. */
+  error?: string;
+  /** Class names applied to the wrapper when a `label` or `error` is present. */
   wrapperClassName?: string;
 }
 
+/**
+ * Standard text input with the Momentum double-border treatment.
+ */
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, label, wrapperClassName, id, ...props }, ref) => {
+  (
+    { className, type, label, error, wrapperClassName, id, ...props },
+    ref,
+  ) => {
     const generatedId = React.useId();
-    const inputId = id ?? (label ? generatedId : undefined);
+    const inputId = id ?? (label || error ? generatedId : undefined);
+    const errorId = error && inputId ? `${inputId}-error` : undefined;
 
     const input = (
       <input
         type={type}
         id={inputId}
+        aria-invalid={error ? true : props["aria-invalid"]}
+        aria-describedby={errorId ?? props["aria-describedby"]}
         className={cn(
-          "flex h-12 w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue/20 focus-visible:border-brand-blue disabled:cursor-not-allowed disabled:opacity-50 transition-all duration-200",
-          className
+          fieldClasses,
+          "file:border-0 file:bg-transparent file:text-sm file:font-medium",
+          error && fieldErrorClasses,
+          className,
         )}
         ref={ref}
         {...props}
       />
     );
 
-    if (!label) return input;
+    if (!label && !error) return input;
 
     return (
       <div className={cn("w-full", wrapperClassName)}>
-        <label
-          htmlFor={inputId}
-          className="block text-sm font-semibold text-gray-700 mb-2"
-        >
-          {label}
-        </label>
+        {label && (
+          <label
+            htmlFor={inputId}
+            className="block text-sm font-semibold text-gray-700 mb-2"
+          >
+            {label}
+          </label>
+        )}
         {input}
+        {error && (
+          <p id={errorId} role="alert" className="mt-2 text-xs font-medium text-danger">
+            {error}
+          </p>
+        )}
       </div>
     );
-  }
+  },
 );
 Input.displayName = "Input";
 
