@@ -151,7 +151,7 @@ export default function DashboardPage() {
 
           <Link
             href="/app/shipments/new"
-            className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-brand-blue text-white text-sm font-bold hover:bg-brand-blue-dark transition-colors shadow-brand shrink-0"
+            className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-xl bg-brand-blue text-white text-sm font-bold hover:bg-brand-yellow hover:text-foreground hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] transition-all duration-200 shadow-brand shrink-0"
           >
             <Plus className="w-[18px] h-[18px]" strokeWidth={2.2} aria-hidden="true" />
             <span>New Shipment</span>

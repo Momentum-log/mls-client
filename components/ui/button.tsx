@@ -8,17 +8,17 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-gray-200 text-gray-900 hover:bg-gray-300 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-2",
+          "bg-gray-200 text-gray-900 hover:bg-gray-300 hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-gray-300,#d1d5db)] active:scale-[0.98] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-gray-400,#9ca3af)]",
         primary:
-          "bg-brand-blue text-white hover:bg-brand-blue-dark active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2",
+          "bg-brand-blue text-white hover:bg-brand-yellow hover:text-foreground hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] active:scale-[0.98] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)]",
         secondary:
-          "bg-brand-yellow text-foreground hover:opacity-95 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-brand-yellow focus-visible:ring-offset-2",
+          "bg-brand-yellow text-foreground hover:opacity-95 hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] active:scale-[0.98] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)]",
         outline:
-          "bg-white border-2 border-brand-blue text-brand-blue hover:bg-brand-blue hover:text-white active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2",
+          "bg-white border-2 border-brand-blue text-brand-blue hover:bg-brand-blue hover:text-white hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)] active:scale-[0.98] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)]",
         ghost:
-          "bg-transparent text-foreground hover:bg-brand-blue-tint hover:text-brand-blue active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-brand-blue focus-visible:ring-offset-2",
+          "bg-transparent text-foreground hover:bg-brand-blue-tint hover:text-brand-blue hover:shadow-[0_0_0_2px_var(--color-white,#ffffff),0_0_0_4px_var(--color-field-ring,#a9cbec)] active:scale-[0.98] focus-visible:shadow-[0_0_0_2px_var(--color-white,#ffffff),0_0_0_4px_var(--color-field-ring-focus,#3b82d6)]",
         danger:
-          "bg-danger text-white hover:bg-danger-fg active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2",
+          "bg-danger text-white hover:bg-danger-fg hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-danger,#dc2626)] active:scale-[0.98] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-danger,#dc2626)]",
       },
       size: {
         sm: "min-h-[36px] px-4 py-1.5 text-sm [&>svg]:w-4 [&>svg]:h-4",

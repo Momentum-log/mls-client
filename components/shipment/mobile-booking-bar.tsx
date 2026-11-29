@@ -110,7 +110,7 @@ export function MobileBookingFooter({
         <button
           type="button"
           onClick={onOpenSummary}
-          className="inline-flex items-center gap-2 h-12 px-5 rounded-xl bg-brand-blue text-white text-[15px] font-bold hover:bg-brand-blue-dark transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 h-12 px-5 rounded-xl bg-brand-blue text-white text-[15px] font-bold hover:bg-brand-yellow hover:text-foreground hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] transition-all duration-200 cursor-pointer"
         >
           <span>Review and pay</span>
           <ArrowRight className="w-[18px] h-[18px]" strokeWidth={2} aria-hidden="true" />

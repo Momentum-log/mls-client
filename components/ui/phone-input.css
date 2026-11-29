@@ -2,9 +2,7 @@
 .react-tel-input .form-control.mls-phone-input {
   border: 2px solid var(--color-field-ring, #a9cbec) !important;
   background-color: var(--color-white, #ffffff) !important;
-  box-shadow:
-    0 0 0 3px var(--color-white, #ffffff),
-    0 0 0 5px var(--color-field-ring, #a9cbec) !important;
+  box-shadow: none !important;
   transition: border-color 200ms, box-shadow 200ms;
 }
 
@@ -18,9 +16,7 @@
 
 .react-tel-input .form-control.mls-phone-input--error {
   border-color: var(--color-danger, #dc2626) !important;
-  box-shadow:
-    0 0 0 3px var(--color-white, #ffffff),
-    0 0 0 5px var(--color-danger-tint, #fee2e2) !important;
+  box-shadow: none !important;
 }
 
 .react-tel-input .form-control.mls-phone-input--error:focus {

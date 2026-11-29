@@ -6,13 +6,13 @@ import { cn } from "@/utils/cn";
  * Reused by inputs, selects, textareas, search boxes, and code-digit inputs.
  */
 export const fieldClasses =
-  "flex h-12 w-full rounded-xl border-2 border-[var(--color-field-ring,#a9cbec)] bg-white px-4 py-3 text-sm text-foreground placeholder:text-gray-400 shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring,#a9cbec)] focus-visible:outline-none focus-visible:border-brand-blue focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-field-ring-focus,#3b82d6)] focus-within:border-brand-blue focus-within:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-field-ring-focus,#3b82d6)] disabled:cursor-not-allowed disabled:opacity-50 transition-[border-color,box-shadow] duration-200";
+  "flex h-12 w-full rounded-xl border-2 border-[var(--color-field-ring,#a9cbec)] bg-white px-4 py-3 text-sm text-foreground placeholder:text-gray-400 focus-visible:outline-none focus-visible:border-brand-blue focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-field-ring-focus,#3b82d6)] focus-within:border-brand-blue focus-within:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-field-ring-focus,#3b82d6)] disabled:cursor-not-allowed disabled:opacity-50 transition-[border-color,box-shadow] duration-200";
 
 /**
  * Error-state modifier for double-border fields (DESIGN-HANDOFF §2.2).
  */
 export const fieldErrorClasses =
-  "border-[var(--color-danger,#dc2626)] focus-visible:border-[var(--color-danger,#dc2626)] focus-within:border-[var(--color-danger,#dc2626)] shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-danger-tint,#fee2e2)] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-danger,#dc2626)] focus-within:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-danger,#dc2626)]";
+  "border-[var(--color-danger,#dc2626)] focus-visible:border-[var(--color-danger,#dc2626)] focus-within:border-[var(--color-danger,#dc2626)] focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-danger,#dc2626)] focus-within:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_6px_var(--color-danger,#dc2626)]";
 
 /**
  * Returns double-border field classes with optional error styling.

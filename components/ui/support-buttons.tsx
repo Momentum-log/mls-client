@@ -151,7 +151,7 @@ export const SupportButtons: React.FC<SupportButtonsProps> = ({
             className={cn(
               "inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl text-[13px] font-bold transition-colors",
               item.primary
-                ? "bg-brand-blue text-white hover:bg-brand-blue-dark"
+                ? "bg-brand-blue text-white hover:bg-brand-yellow hover:text-foreground hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)]"
                 : "bg-white border border-gray-200 text-brand-blue hover:bg-brand-blue-tint",
             )}
           >

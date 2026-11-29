@@ -68,7 +68,7 @@ export const Pagination: React.FC<PaginationProps> = ({
             id={selectId}
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}
-            className="h-9 rounded-lg border-2 border-[var(--color-field-ring,#a9cbec)] bg-white px-2 text-xs font-bold text-gray-900 shadow-[0_0_0_2px_var(--color-white,#ffffff),0_0_0_4px_var(--color-field-ring,#a9cbec)] focus-visible:outline-none focus-visible:border-brand-blue focus-visible:shadow-[0_0_0_2px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)] transition-[border-color,box-shadow] duration-200 cursor-pointer"
+            className="h-9 rounded-lg border-2 border-[var(--color-field-ring,#a9cbec)] bg-white px-2 text-xs font-bold text-gray-900 focus-visible:outline-none focus-visible:border-brand-blue focus-visible:shadow-[0_0_0_2px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)] transition-[border-color,box-shadow] duration-200 cursor-pointer"
           >
             {pageSizeOptions.map((opt) => (
               <option key={opt} value={opt}>
@@ -129,7 +129,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           id={selectId}
           value={pageSize}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          className="h-9 rounded-lg border-2 border-[var(--color-field-ring,#a9cbec)] bg-white px-2.5 text-sm font-semibold text-gray-900 shadow-[0_0_0_2px_var(--color-white,#ffffff),0_0_0_4px_var(--color-field-ring,#a9cbec)] focus-visible:outline-none focus-visible:border-brand-blue focus-visible:shadow-[0_0_0_2px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)] transition-[border-color,box-shadow] duration-200 cursor-pointer"
+          className="h-9 rounded-lg border-2 border-[var(--color-field-ring,#a9cbec)] bg-white px-2.5 text-sm font-semibold text-gray-900 focus-visible:outline-none focus-visible:border-brand-blue focus-visible:shadow-[0_0_0_2px_var(--color-white,#ffffff),0_0_0_5px_var(--color-field-ring-focus,#3b82d6)] transition-[border-color,box-shadow] duration-200 cursor-pointer"
         >
           {pageSizeOptions.map((opt) => (
             <option key={opt} value={opt}>
