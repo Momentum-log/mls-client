@@ -1,47 +1,44 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useShipmentStore, Address, Package } from "@/store/shipment-store";
-import {
-  VerticalTimeline,
-  TimelineStep,
-} from "@/components/shipment/vertical-timeline";
+import { type TimelineStep } from "@/components/shipment/vertical-timeline";
 import { StackedSection } from "@/components/shipment/stacked-section";
 import AddressForm from "@/components/shipment/address-form";
 import PackageForm from "@/components/shipment/package-form";
-import { toFiniteNumber, totalPackageWeight } from "@/utils/package-weight";
+import { totalPackageWeight } from "@/utils/package-weight";
 import TierSelection from "@/components/shipment/tier-selection";
 import CustomsForm from "@/components/shipment/customs-form";
 import SummaryDrawer from "@/components/shipment/summary-drawer";
 import {
-  FiMapPin,
-  FiPackage,
-  FiTruck,
-  FiCheckCircle,
-  FiClipboard,
-  FiFileText,
-} from "react-icons/fi";
+  CheckCircle2,
+  ClipboardList,
+  FileText,
+  MapPin,
+  Package as PackageIcon,
+  Truck,
+} from "lucide-react";
+import { BookingSidebar } from "@/components/shipment/booking-sidebar";
+import { AddressRequiredModal } from "@/components/shipment/address-required-modal";
+import {
+  MobileBookingHeader,
+  MobileBookingFooter,
+} from "@/components/shipment/mobile-booking-bar";
 import { useToast } from "@/hooks/use-toast";
 import Button from "@/components/ui/button";
-import {
-  useGetShippingEstimate,
-  useCreateShipment,
-} from "@/hooks/shipments/use-shipments";
-import { getOrSetGuestId } from "@/utils/auth-helper";
+import { useCreateShipment } from "@/hooks/shipments/use-shipments";
+import { useBookingEstimate } from "@/hooks/shipments/use-booking-estimate";
 import {
   CustomsData,
   HandoverPreference,
-  ShippingEstimateResponse,
   ShippingTier,
   TIER_KEYS,
 } from "@/types/shipping";
 import { formatCurrency, getCurrencyForCountry } from "@/utils/currency-formatter";
-import { getEstimatePayload } from "@/app/(marketing)/shipping-estimate/utils";
 import { useCountryStore } from "@/store/country-store";
 import CurrencySwitcher from "@/components/shipment/currency-switcher";
 import HeavyShipmentModal from "@/components/ui/heavy-shipment-modal";
-import { deepTransformData } from "@/utils/data-transform";
 import { buildCreateShipmentPayload } from "@/utils/create-shipment-payload";
 
 import { AccountVerificationModal } from "@/components/shipment/account-verification-modal";
@@ -108,9 +105,6 @@ export default function NewShipmentPage() {
   // Set when the server sends the customer back to billing, to say why.
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
 
-  const [estimate, setEstimate] = useState<ShippingEstimateResponse | null>(
-    null,
-  );
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
   const [isHeavyShipmentModalOpen, setIsHeavyShipmentModalOpen] =
     useState(false);
@@ -119,36 +113,30 @@ export default function NewShipmentPage() {
   const { user, isVerificationRequired, error, triggerVerification } =
     useVerification();
 
-  const lastFetchedEstimateSignatureRef = useRef<string | null>(null);
-  const [isFetchingRates, setIsFetchingRates] = useState(false);
-
-  // Branding is a display concern only. `routingRef` and `estimateId` are on
-  // the skip list, so the copy is rewritten while the handles stay intact.
-  const displayTiers = useMemo(
-    () => (estimate?.tiers ? deepTransformData(estimate.tiers) : undefined),
-    [estimate],
-  );
-
-  // Carrier errors are customer-facing too, and carry the carrier's real name
-  // in their text ("FedEx Rate Error: 400"). Brand them like everything else.
-  const displayErrors = useMemo(
-    () => (estimate?.errors ? deepTransformData(estimate.errors) : undefined),
-    [estimate],
-  );
-  // A quote carries its price in every offered currency, so the switcher only
-  // changes which total is shown. Some routes (Momentum's Nigeria <-> EU) are
-  // charged in one currency set by staff, and an older server quotes in one
-  // only: there the switcher would do nothing, so the currency is stated.
-  const laneCurrency = useMemo(() => {
-    const quoted = Object.values(estimate?.tiers ?? {})[0];
-    if (!quoted) return null;
-    if (quoted.price && Object.keys(quoted.price.totals).length > 1) return null;
-    return quoted.price?.currency ?? quoted.currency;
-  }, [estimate]);
-  // What the customer is charged in: the currency shown for the chosen tier.
-  const chargeCurrency = selectedTier
-    ? displayPrice(selectedTier, activeCurrency).currency
-    : activeCurrency;
+  const {
+    estimate,
+    displayTiers,
+    displayErrors,
+    laneCurrency,
+    chargeCurrency,
+    displaySelectedTier,
+    isFetchingRates,
+    invalidateQuote,
+    resetEstimateSignature,
+  } = useBookingEstimate({
+    sender,
+    recipient,
+    packages,
+    customs,
+    isInternational: Boolean(isInternational),
+    countryCode,
+    activeCurrency,
+    expandedSection,
+    selectedTier,
+    setEstimateId,
+    clearEstimate,
+    markSectionIncomplete,
+  });
 
   // Default currency when the customer has not chosen one: the billing country,
   // then the pickup country, else EUR. Never read from an IP address.
@@ -156,34 +144,6 @@ export default function NewShipmentPage() {
   useEffect(() => {
     if (defaultCountry) suggestCurrency(getCurrencyForCountry(defaultCountry));
   }, [defaultCountry, suggestCurrency]);
-  const displaySelectedTier = useMemo(
-    () => (selectedTier ? deepTransformData(selectedTier) : null),
-    [selectedTier],
-  );
-
-  // Rate calculation mutation
-  const { mutate: getRates, isPending: isCalculatingRates } =
-    useGetShippingEstimate({
-      onSuccess: (data) => {
-        setIsFetchingRates(false);
-        setEstimate(data);
-        setEstimateId(data.estimateId);
-      },
-      onError: (error: unknown) => {
-        setIsFetchingRates(false);
-        // A 400 carries a reason meant for the customer, e.g. Nigeria <-> EU
-        // prices being unavailable; anything else gets the generic message.
-        const { statusCode, message } = extractApiError(error);
-        addToast({
-          title: "Calculation Failed",
-          message:
-            statusCode === 400 && message
-              ? message
-              : "Unable to calculate shipping rates. Please check address details.",
-          type: "error",
-        });
-      },
-    });
 
   // Create shipment mutation
   const { mutate: performCreateShipment, isPending: isCreatingShipment } =
@@ -232,7 +192,7 @@ export default function NewShipmentPage() {
   };
 
   useEffect(() => {
-    lastFetchedEstimateSignatureRef.current = null;
+    resetEstimateSignature();
     if (source === "duplicate") {
       // Preservation Mode: Don't reset. Just clean the URL.
       router.replace("/app/shipments/new");
@@ -242,119 +202,6 @@ export default function NewShipmentPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Run ONCE on mount
-
-  /**
-   * Everything that changes what is being shipped, or what it should cost.
-   * Used both to skip redundant re-quotes and to detect a stale one. The
-   * currency is deliberately not part of it: the quote holds every currency.
-   */
-  const shipmentSignature = useMemo(
-    () =>
-      JSON.stringify({
-        sender,
-        recipient,
-        packages,
-        countryCode: countryCode || null,
-        customs: customs || null,
-        isInternational,
-      }),
-    [sender, recipient, packages, countryCode, customs, isInternational],
-  );
-
-  const invalidateQuote = useCallback(() => {
-    setEstimate(null);
-    clearEstimate();
-    lastFetchedEstimateSignatureRef.current = null;
-    markSectionIncomplete("service");
-  }, [clearEstimate, markSectionIncomplete]);
-
-  /**
-   * Discard a quote that no longer describes this shipment.
-   *
-   * The server still resolves a stale `estimateId`, so keeping one around
-   * books the previous quote — a different parcel, at a price the customer
-   * never saw — instead of failing. Deriving this from the signature rather
-   * than from individual change handlers means a new form field cannot forget
-   * to invalidate.
-   */
-  useEffect(() => {
-    if (lastFetchedEstimateSignatureRef.current === null) return;
-    if (lastFetchedEstimateSignatureRef.current === shipmentSignature) return;
-    invalidateQuote();
-  }, [shipmentSignature, invalidateQuote]);
-
-  // Auto-fetch rates if we land on Service Selection (e.g. from Duplicate functionality)
-  useEffect(() => {
-    if (
-      expandedSection !== "service" ||
-      isCalculatingRates ||
-      !sender ||
-      !recipient ||
-      packages.length === 0
-    ) {
-      return;
-    }
-
-    const formattedPackages = packages.map((pkg) => ({
-      weight: {
-        value: parseFloat(toFiniteNumber(pkg.weight).toFixed(2)),
-        units: "KG",
-      },
-      dimensions: {
-        length: parseFloat(toFiniteNumber(pkg.length).toFixed(1)),
-        width: parseFloat(toFiniteNumber(pkg.width).toFixed(1)),
-        height: parseFloat(toFiniteNumber(pkg.height).toFixed(1)),
-        units: "CM",
-      },
-    }));
-
-    const payload = getEstimatePayload(
-      {
-        city: sender.city,
-        countryCode: sender.country,
-        stateOrProvinceCode: sender.stateOrProvinceCode || "",
-        postalCode: sender.postalCode,
-        streetLines: [sender.street],
-        personName: sender.name,
-        phoneNumber: sender.phone,
-      },
-      {
-        city: recipient.city,
-        countryCode: recipient.country,
-        stateOrProvinceCode: recipient.stateOrProvinceCode || "",
-        postalCode: recipient.postalCode,
-        streetLines: [recipient.street],
-        personName: recipient.name,
-        phoneNumber: recipient.phone,
-      },
-      formattedPackages,
-      getOrSetGuestId(),
-      countryCode || undefined,
-      customs || undefined,
-      activeCurrency,
-    );
-
-    if (lastFetchedEstimateSignatureRef.current === shipmentSignature) {
-      return;
-    }
-
-    lastFetchedEstimateSignatureRef.current = shipmentSignature;
-    setIsFetchingRates(true);
-    getRates(payload);
-  }, [
-    shipmentSignature,
-    expandedSection,
-    isCalculatingRates,
-    sender,
-    recipient,
-    packages,
-    getRates,
-    countryCode,
-    customs,
-    addToast,
-    isInternational,
-    activeCurrency,
-  ]);
 
   const steps: TimelineStep[] = useMemo(() => {
     const arr: TimelineStep[] = [
@@ -731,6 +578,33 @@ export default function NewShipmentPage() {
     });
   };
 
+  const hasUserAddress = Boolean(
+    authUser?.address?.street || authUser?.address?.city,
+  );
+  const shouldShowAddressModal = Boolean(
+    authUser && !shouldShowVerificationModal && !hasUserAddress,
+  );
+
+  const stepOrder: readonly string[] = isInternational
+    ? ["pickup", "dropoff", "package", "customs", "service", "billing"]
+    : ["pickup", "dropoff", "package", "service", "billing"];
+  const currentStepIndex = Math.max(
+    1,
+    stepOrder.indexOf(expandedSection ?? "pickup") + 1,
+  );
+  const totalStepsCount = stepOrder.length;
+  const activeTierTotal = displaySelectedTier
+    ? displayPrice(displaySelectedTier, activeCurrency).total
+    : null;
+  const canOpenReview = completedSteps.includes("service") && billingReady;
+
+  const handleMobileBack = () => {
+    const idx = stepOrder.indexOf(expandedSection ?? "pickup");
+    if (idx > 0) {
+      setExpandedSection(stepOrder[idx - 1]);
+    }
+  };
+
   return (
     <>
       <AccountVerificationModal
@@ -740,331 +614,304 @@ export default function NewShipmentPage() {
         onVerifyEmail={handleVerifyEmail}
       />
 
+      <AddressRequiredModal
+        isOpen={shouldShowAddressModal}
+        onDismiss={() => router.push("/app/dashboard")}
+      />
+
       <div
-        className={`flex flex-col lg:flex-row gap-8 items-start transition-all ${
-          shouldShowVerificationModal ? "pointer-events-none select-none" : ""
+        className={`flex flex-col gap-6 transition-all ${
+          shouldShowVerificationModal || shouldShowAddressModal
+            ? "pointer-events-none select-none"
+            : ""
         }`}
       >
-        {/* Left Sidebar: Timeline */}
-        <div className="hidden lg:block w-64 sticky top-24">
-          <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm">
-            <h4 className="text-[10px] uppercase tracking-widest text-gray-400 font-black mb-6">
-              Shipment Journey
-            </h4>
-            <VerticalTimeline steps={steps} />
+        {/* Mobile segmented progress header */}
+        <MobileBookingHeader
+          currentStepIndex={currentStepIndex}
+          totalSteps={totalStepsCount}
+          onBack={handleMobileBack}
+        />
+
+        {/* Desktop page header */}
+        <header className="hidden lg:flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-gray-500">
+              Step {currentStepIndex} of {totalStepsCount}
+            </span>
+            <h1 className="font-sans text-[30px] font-bold leading-9 tracking-tight text-gray-900">
+              New shipment
+            </h1>
           </div>
-        </div>
+          <span className="text-[13px] font-medium text-gray-500">
+            Draft saved automatically
+          </span>
+        </header>
 
-        {/* Main Content: Stacked Sections */}
-        <div className="flex-1 w-full space-y-4">
-          {/* Navigation Warning Notice */}
-
-          {/* 1. Pick-up Details */}
-          <StackedSection
-            id="pickup"
-            title="Pick-up Details"
-            icon={<FiMapPin className="w-5 h-5" />}
-            isExpanded={expandedSection === "pickup"}
-            isCompleted={completedSteps.includes("pickup")}
-            onEdit={() => setExpandedSection("pickup")}
-            summary={
-              sender && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-[10px] uppercase tracking-widest font-black text-gray-400 mb-1">
-                      Contact
-                    </p>
-                    <p className="font-bold text-gray-900 leading-tight">
-                      {sender.name}
-                    </p>
-                    <p className="text-xs text-gray-500 font-medium">
-                      {sender.phone}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-widest font-black text-gray-400 mb-1">
-                      Location
-                    </p>
-                    <p className="font-bold text-gray-900 leading-tight">
-                      {sender.city}
-                    </p>
-                    <p className="text-xs text-gray-500 font-medium line-clamp-1">
-                      {sender.street}
-                    </p>
-                  </div>
-                </div>
-              )
-            }
-          >
-            {/*
-              No fulfillment questions here. Courier pickup and drop-off are
-              chosen after payment, on the shipment page, once the carrier and
-              the leg are known — before that there is no carrier to ask about.
-            */}
-            <AddressForm
-              type="pickup"
-              initialValues={sender || undefined}
-              onSubmit={handlePickupSubmit}
-            />
-          </StackedSection>
-
-          {/* 2. Drop-off Details */}
-          {isSectionVisible("dropoff") && (
+        <div className="flex flex-col lg:flex-row gap-6 items-start">
+          {/* Main Content: Stacked Sections */}
+          <div className="flex-1 min-w-0 w-full flex flex-col gap-3">
+            {/* 1. Pick-up Details */}
             <StackedSection
-              id="dropoff"
-              title="Drop-off Details"
-              icon={<FiMapPin className="w-5 h-5" />}
-              isExpanded={expandedSection === "dropoff"}
-              isCompleted={completedSteps.includes("dropoff")}
-              onEdit={() => setExpandedSection("dropoff")}
+              id="pickup"
+              stepNumber={1}
+              title="Pick-up details"
+              icon={<MapPin className="w-4 h-4" strokeWidth={2} />}
+              isExpanded={expandedSection === "pickup"}
+              isCompleted={completedSteps.includes("pickup")}
+              onEdit={() => setExpandedSection("pickup")}
               summary={
-                recipient && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest font-black text-gray-400 mb-1">
-                        Contact
-                      </p>
-                      <p className="font-bold text-gray-900 leading-tight">
-                        {recipient.name}
-                      </p>
-                      <p className="text-xs text-gray-500 font-medium">
-                        {recipient.phone}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest font-black text-gray-400 mb-1">
-                        Location
-                      </p>
-                      <p className="font-bold text-gray-900 leading-tight">
-                        {recipient.city}
-                      </p>
-                      <p className="text-xs text-gray-500 font-medium line-clamp-1">
-                        {recipient.street}
-                      </p>
-                    </div>
-                  </div>
-                )
-              }
-            >
-              <AddressForm
-                type="dropoff"
-                initialValues={recipient || undefined}
-                onSubmit={handleDropoffSubmit}
-                onBack={() => setExpandedSection("pickup")}
-              />
-            </StackedSection>
-          )}
-
-          {/* 3. Package Details */}
-          {isSectionVisible("package") && (
-            <StackedSection
-              id="package"
-              title="Package Details"
-              icon={<FiPackage className="w-5 h-5" />}
-              isExpanded={expandedSection === "package"}
-              isCompleted={completedSteps.includes("package")}
-              onEdit={() => setExpandedSection("package")}
-              summary={
-                packages.length > 0 && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest font-black text-gray-400 mb-1">
-                        Packages
-                      </p>
-                      <p className="font-bold text-gray-900 leading-tight">
-                        {packages.length} package{packages.length > 1 ? "s" : ""}
-                      </p>
-                      <p className="text-xs text-gray-500 font-medium">
-                        Total weight: {totalPackageWeight(packages).toFixed(2)} kg
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest font-black text-gray-400 mb-1">
-                        Descriptions
-                      </p>
-                      <p className="font-bold text-gray-900 leading-tight line-clamp-2">
-                        {packages.map((p) => p.description).filter(Boolean).join(", ")}
-                      </p>
-                    </div>
-                  </div>
-                )
-              }
-            >
-              <PackageForm
-                initialValues={packages.length > 0 ? packages : null}
-                onSubmit={handlePackageSubmit}
-                onSync={setPackages}
-                onBack={() => setExpandedSection("dropoff")}
-                submitLabel={isInternational ? "Customs Details" : "Get Rates"}
-                isInternational={Boolean(isInternational)}
-                currency={activeCurrency}
-              />
-            </StackedSection>
-          )}
-
-          {/* 4. Customs Details */}
-          {isSectionVisible("customs") && (
-            <StackedSection
-              id="customs"
-              title="Customs Details"
-              icon={<FiClipboard className="w-5 h-5" />}
-              isExpanded={expandedSection === "customs"}
-              isCompleted={completedSteps.includes("customs")}
-              onEdit={() => setExpandedSection("customs")}
-              summary={
-                customs && (
-                  <div>
-                    <p className="text-[10px] uppercase tracking-widest font-black text-gray-400 mb-1">
-                      Declaration Type
-                    </p>
-                    <p className="font-bold text-gray-900 leading-tight">
-                      {customs.customsType === "S" ? "Business" : "Individual"}{" "}
-                      - {customs.customsItem?.length} items
-                    </p>
-                  </div>
-                )
-              }
-            >
-              <CustomsForm
-                initialValues={customs}
-                packages={packages}
-                sender={sender}
-                destinationCountry={recipient?.country}
-                currency={activeCurrency}
-                onSubmit={handleCustomsSubmit}
-                onBack={() => setExpandedSection("package")}
-              />
-            </StackedSection>
-          )}
-
-          {/* 5. Service Selection */}
-          {isSectionVisible("service") && (
-            <StackedSection
-              id="service"
-              title="Service Selection"
-              icon={<FiTruck className="w-5 h-5" />}
-              isExpanded={expandedSection === "service"}
-              isCompleted={completedSteps.includes("service")}
-              onEdit={() => setExpandedSection("service")}
-              headerAction={
-                laneCurrency ? (
-                  <span className="text-[10px] font-black uppercase tracking-widest text-gray-500">
-                    Charged in {laneCurrency} on this route
+                sender && (
+                  <span>
+                    {[sender.street, sender.postalCode, sender.city, sender.country]
+                      .filter(Boolean)
+                      .join(", ")}
+                    {sender.name ? ` · ${sender.name}` : ""}
                   </span>
-                ) : (
-                  <CurrencySwitcher
-                    currency={activeCurrency}
-                    onChange={setCurrency}
-                    disabled={isFetchingRates}
-                  />
                 )
               }
-              summary={
-                displaySelectedTier && (
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-brand-blue/10 flex items-center justify-center text-brand-blue">
-                      <FiCheckCircle className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-bold text-gray-900 leading-tight">
+            >
+              {/*
+                No fulfillment questions here. Courier pickup and drop-off are
+                chosen after payment, on the shipment page, once the carrier and
+                the leg are known — before that there is no carrier to ask about.
+              */}
+              <AddressForm
+                type="pickup"
+                initialValues={sender || undefined}
+                onSubmit={handlePickupSubmit}
+              />
+            </StackedSection>
+
+            {/* 2. Drop-off Details */}
+            {isSectionVisible("dropoff") && (
+              <StackedSection
+                id="dropoff"
+                stepNumber={2}
+                title="Drop-off details"
+                icon={<MapPin className="w-4 h-4" strokeWidth={2} />}
+                isExpanded={expandedSection === "dropoff"}
+                isCompleted={completedSteps.includes("dropoff")}
+                onEdit={() => setExpandedSection("dropoff")}
+                summary={
+                  recipient && (
+                    <span>
+                      {[
+                        recipient.street,
+                        recipient.postalCode,
+                        recipient.city,
+                        recipient.country,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                      {recipient.name ? ` · ${recipient.name}` : ""}
+                    </span>
+                  )
+                }
+              >
+                <AddressForm
+                  type="dropoff"
+                  initialValues={recipient || undefined}
+                  onSubmit={handleDropoffSubmit}
+                  onBack={() => setExpandedSection("pickup")}
+                />
+              </StackedSection>
+            )}
+
+            {/* 3. Package Details */}
+            {isSectionVisible("package") && (
+              <StackedSection
+                id="package"
+                stepNumber={3}
+                title="Package details"
+                icon={<PackageIcon className="w-4 h-4" strokeWidth={2} />}
+                isExpanded={expandedSection === "package"}
+                isCompleted={completedSteps.includes("package")}
+                onEdit={() => setExpandedSection("package")}
+                summary={
+                  packages.length > 0 && (
+                    <span>
+                      {packages.length} package{packages.length > 1 ? "s" : ""} ·{" "}
+                      {totalPackageWeight(packages).toFixed(1)} kg
+                      {packages[0]?.description
+                        ? ` · ${packages
+                            .map((p) => p.description)
+                            .filter(Boolean)
+                            .join(", ")}`
+                        : ""}
+                    </span>
+                  )
+                }
+              >
+                <PackageForm
+                  initialValues={packages.length > 0 ? packages : null}
+                  onSubmit={handlePackageSubmit}
+                  onSync={setPackages}
+                  onBack={() => setExpandedSection("dropoff")}
+                  submitLabel={isInternational ? "Customs details" : "Get rates"}
+                  isInternational={Boolean(isInternational)}
+                  currency={activeCurrency}
+                />
+              </StackedSection>
+            )}
+
+            {/* 4. Customs Details */}
+            {isSectionVisible("customs") && (
+              <StackedSection
+                id="customs"
+                stepNumber={4}
+                title="Customs details"
+                icon={<ClipboardList className="w-4 h-4" strokeWidth={2} />}
+                isExpanded={expandedSection === "customs"}
+                isCompleted={completedSteps.includes("customs")}
+                onEdit={() => setExpandedSection("customs")}
+                summary={
+                  customs && (
+                    <span>
+                      {customs.customsType === "S" ? "Business" : "Individual"} ·{" "}
+                      {customs.customsItem?.length || 0} items
+                    </span>
+                  )
+                }
+              >
+                <CustomsForm
+                  initialValues={customs}
+                  packages={packages}
+                  sender={sender}
+                  destinationCountry={recipient?.country}
+                  currency={activeCurrency}
+                  onSubmit={handleCustomsSubmit}
+                  onBack={() => setExpandedSection("package")}
+                />
+              </StackedSection>
+            )}
+
+            {/* 5. Service Selection */}
+            {isSectionVisible("service") && (
+              <StackedSection
+                id="service"
+                stepNumber={isInternational ? 5 : 4}
+                title="Choose your service"
+                icon={<Truck className="w-4 h-4" strokeWidth={2} />}
+                isExpanded={expandedSection === "service"}
+                isCompleted={completedSteps.includes("service")}
+                onEdit={() => setExpandedSection("service")}
+                headerAction={
+                  laneCurrency ? (
+                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500">
+                      Charged in {laneCurrency} on this route
+                    </span>
+                  ) : (
+                    <CurrencySwitcher
+                      currency={activeCurrency}
+                      onChange={setCurrency}
+                      disabled={isFetchingRates}
+                    />
+                  )
+                }
+                summary={
+                  displaySelectedTier && (
+                    <span className="inline-flex items-center gap-2">
+                      <strong className="text-gray-900">
                         {displaySelectedTier.label}
-                      </p>
-                      <p className="text-xs text-brand-blue font-bold tracking-tight">
+                      </strong>
+                      <span>·</span>
+                      <span className="font-bold text-brand-blue">
                         {formatCurrency(
                           displayPrice(displaySelectedTier, activeCurrency).total,
                           chargeCurrency,
                         )}
-                      </p>
-                    </div>
-                  </div>
-                )
-              }
-            >
-              <TierSelection
-                tiers={displayTiers}
-                hasRates={(estimate?.rates?.length ?? 0) > 0}
-                errors={displayErrors}
-                notices={estimate?.notices}
-                currency={activeCurrency}
-                selectedRoutingRef={selectedTier?.routingRef ?? null}
-                onSelect={handleTierSelect}
-                isLoading={isFetchingRates}
-                onBack={() =>
-                  setExpandedSection(isInternational ? "customs" : "package")
+                      </span>
+                    </span>
+                  )
                 }
-              />
-            </StackedSection>
-          )}
+              >
+                <TierSelection
+                  tiers={displayTiers}
+                  hasRates={(estimate?.rates?.length ?? 0) > 0}
+                  errors={displayErrors}
+                  notices={estimate?.notices}
+                  currency={activeCurrency}
+                  selectedRoutingRef={selectedTier?.routingRef ?? null}
+                  onSelect={handleTierSelect}
+                  isLoading={isFetchingRates}
+                  onBack={() =>
+                    setExpandedSection(isInternational ? "customs" : "package")
+                  }
+                />
+              </StackedSection>
+            )}
 
-          {/* 6. Billing Details: who the invoice is for, before the review */}
-          {isSectionVisible("billing") && (
-            <StackedSection
-              id="billing"
-              title="Billing Details"
-              icon={<FiFileText className="w-5 h-5" />}
-              isExpanded={expandedSection === "billing"}
-              isCompleted={billingReady}
-              onEdit={() => setExpandedSection("billing")}
-              summary={
-                billing?.profile && (
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest font-black text-gray-400 mb-1">
-                        Invoice to
-                      </p>
-                      <p className="font-bold text-gray-900 leading-tight">
-                        {billing.profile.isBusiness && billing.profile.companyName
-                          ? billing.profile.companyName
-                          : billing.profile.fullName}
-                      </p>
-                      <p className="text-xs text-gray-500 font-medium">
-                        {billing.profile.email}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-[10px] uppercase tracking-widest font-black text-gray-400 mb-1">
-                        Address
-                      </p>
-                      <p className="font-bold text-gray-900 leading-tight">
-                        {billing.profile.city}, {billing.profile.countryCode}
-                      </p>
-                      <p className="text-xs text-gray-500 font-medium line-clamp-1">
-                        {billing.profile.street}
-                      </p>
-                    </div>
-                    {isTaxCheckPending(billing.profile) && (
-                      <p className="col-span-2 m-0 text-xs text-gray-600">
-                        We will verify your tax number and send your invoice
-                        once it is confirmed.
-                      </p>
-                    )}
-                  </div>
-                )
-              }
-            >
-              <BillingForm
-                profile={billing?.profile ?? null}
-                prefill={billing?.prefill ?? null}
-                defaultPhone={authUser?.phone}
-                submitLabel="Save and review shipment"
-                onSaved={handleBillingSaved}
-                notice={billingNotice}
-              />
-            </StackedSection>
-          )}
+            {/* 6. Billing Details */}
+            {isSectionVisible("billing") && (
+              <StackedSection
+                id="billing"
+                stepNumber={isInternational ? 6 : 5}
+                title="Billing details"
+                icon={<FileText className="w-4 h-4" strokeWidth={2} />}
+                isExpanded={expandedSection === "billing"}
+                isCompleted={billingReady}
+                onEdit={() => setExpandedSection("billing")}
+                summary={
+                  billing?.profile && (
+                    <span>
+                      {billing.profile.isBusiness && billing.profile.companyName
+                        ? billing.profile.companyName
+                        : billing.profile.fullName}{" "}
+                      · {billing.profile.city}, {billing.profile.countryCode}
+                      {isTaxCheckPending(billing.profile)
+                        ? " · Tax ID verification pending"
+                        : ""}
+                    </span>
+                  )
+                }
+              >
+                <BillingForm
+                  profile={billing?.profile ?? null}
+                  prefill={billing?.prefill ?? null}
+                  defaultPhone={authUser?.phone}
+                  submitLabel="Save and review shipment"
+                  onSaved={handleBillingSaved}
+                  notice={billingNotice}
+                />
+              </StackedSection>
+            )}
 
-          {/* Action Button for Summary (if not already open) */}
-          {completedSteps.includes("service") && billingReady && !isSummaryOpen && (
-            <Button
-              variant="primary"
-              size="lg"
-              className="w-full h-16 rounded-3xl text-lg font-black shadow-2xl shadow-brand-blue/30 mt-8 animate-in fade-in zoom-in-95 duration-500"
-              onClick={() => setIsSummaryOpen(true)}
-            >
-              Review & Create Shipment <FiCheckCircle className="ml-2" />
-            </Button>
-          )}
+            {/* Mobile / inline review button */}
+            {canOpenReview && !isSummaryOpen && (
+              <Button
+                variant="primary"
+                size="lg"
+                className="w-full mt-2 lg:hidden"
+                iconLeft={<CheckCircle2 strokeWidth={2} />}
+                onClick={() => setIsSummaryOpen(true)}
+              >
+                Review & Create Shipment
+              </Button>
+            )}
+          </div>
+
+          {/* Right Column: Progress & Summary */}
+          <BookingSidebar
+            steps={steps}
+            sender={sender}
+            recipient={recipient}
+            packages={packages}
+            selectedTierLabel={displaySelectedTier?.label}
+            totalPrice={activeTierTotal}
+            currency={chargeCurrency}
+            canReview={canOpenReview}
+            onOpenSummary={() => setIsSummaryOpen(true)}
+          />
         </div>
+
+        {/* Sticky mobile footer */}
+        <MobileBookingFooter
+          totalPrice={activeTierTotal}
+          currency={chargeCurrency}
+          canReview={canOpenReview}
+          onOpenSummary={() => setIsSummaryOpen(true)}
+        />
 
         {/* Summary Drawer */}
         <SummaryDrawer

@@ -2,19 +2,25 @@
 
 import React, { useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { InvoiceReceipt } from "@/components/invoice";
+import Link from "next/link";
+import {
+  AlertCircle,
+  Check,
+  Download,
+  FileText,
+  Package,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AlertCircle, CheckCircle } from "lucide-react";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { usePaymentInvoice } from "@/hooks/payments/use-payments";
 import { useGetShipment } from "@/hooks/shipments/use-shipments";
 import { isAwaitingManualLabel } from "@/utils/shipment-status";
+import { formatMoney, formatShipmentRoute } from "@/components/dashboard/dashboard-utils";
 
 /**
- * Payment Success Page
- *
- * Displays after a successful payment is completed.
- * Shows the invoice receipt with a link to the full invoice. The invoice is
- * created with the shipment, so there is nothing to request here.
+ * Payment Success Page matching PaymentStates.dc.html (2b Success):
+ * Green confirmation header, label-preparation info banner, 3-step "What happens next",
+ * paid invoice summary, and Go to shipment / Download receipt actions.
  */
 export default function PaymentSuccessPage() {
   const router = useRouter();
@@ -22,81 +28,59 @@ export default function PaymentSuccessPage() {
 
   const shipmentId = searchParams.get("shipmentId");
   const invoiceId = searchParams.get("invoiceId");
-  const transactionId = searchParams.get("transactionId");
   const paymentMethod = searchParams.get("paymentMethod") || "PayU";
 
-  // Fetch invoice using payment hook
   const {
     data: invoice,
     isLoading,
     error: invoiceError,
   } = usePaymentInvoice(invoiceId || "", Boolean(invoiceId));
 
-  // Manual fulfilment: our team books the label, so there is no collection
-  // step to offer yet.
   const { data: shipment } = useGetShipment(shipmentId ?? "");
   const manualLabel = isAwaitingManualLabel(shipment?.shipmentStatus ?? "");
 
-  /**
-   * Handle view full invoice
-   */
-  const handleViewInvoice = useCallback(() => {
-    if (invoice) {
-      router.push(`/app/invoices/${invoice.invoiceId}`);
-    }
-  }, [invoice, router]);
-
-  /**
-   * Handle back to dashboard
-   */
   const handleReturnToDashboard = useCallback(() => {
     router.push("/app/dashboard");
   }, [router]);
 
   if (isLoading) {
     return (
-      <div className="container mx-auto py-12 max-w-4xl px-4">
-        <div className="space-y-6 animate-pulse">
-          <div className="h-32 w-full bg-muted rounded-lg" />
-          <div className="h-96 w-full bg-muted rounded-lg" />
-        </div>
+      <div className="max-w-2xl mx-auto py-8 space-y-4 animate-pulse">
+        <div className="h-44 bg-gray-200/70 rounded-3xl" />
+        <div className="h-64 bg-gray-200/70 rounded-3xl" />
       </div>
     );
   }
 
   if (invoiceError || !invoice) {
     return (
-      <div className="container mx-auto py-20 max-w-lg px-4 text-center">
-        <div className="space-y-6">
-          <div className="flex justify-center">
-            <div className="w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center">
-              <AlertCircle className="w-8 h-8 text-destructive" />
-            </div>
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-foreground mb-2">
-              Something Went Wrong
-            </h2>
-            <p className="text-muted-foreground mb-6">
-              {invoiceError?.message ||
-                "We could not retrieve your payment confirmation."}
-            </p>
-          </div>
-          <div className="space-y-3">
+      <div className="max-w-md mx-auto py-16 text-center">
+        <div className="bg-white border border-gray-200 rounded-3xl p-8 flex flex-col items-center gap-4">
+          <span className="w-12 h-12 rounded-[14px] bg-danger-bg text-danger-fg inline-flex items-center justify-center">
+            <AlertCircle className="w-6 h-6" strokeWidth={2} aria-hidden="true" />
+          </span>
+          <h1 className="font-sans text-xl font-bold text-gray-900">
+            Something went wrong
+          </h1>
+          <p className="text-sm text-gray-600">
+            {invoiceError?.message ||
+              "We could not retrieve your payment confirmation."}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-2 w-full">
             <Button
               onClick={handleReturnToDashboard}
-              variant="default"
-              className="w-full"
+              variant="primary"
+              className="flex-1"
             >
-              Return to Dashboard
+              Dashboard
             </Button>
             {shipmentId && (
               <Button
                 onClick={() => router.push(`/app/shipments/${shipmentId}`)}
                 variant="outline"
-                className="w-full"
+                className="flex-1"
               >
-                View Shipment
+                View shipment
               </Button>
             )}
           </div>
@@ -105,117 +89,127 @@ export default function PaymentSuccessPage() {
     );
   }
 
+  const refLine = [
+    shipment?.customTrackingNumber || shipmentId,
+    shipment ? formatShipmentRoute(shipment) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div className="container mx-auto py-12 max-w-4xl px-4">
-      {/* Page Header */}
-      <div className="text-center mb-12">
-        <div className="flex justify-center mb-4">
-          <div className="w-20 h-20 bg-green-100 dark:bg-green-950 rounded-full flex items-center justify-center">
-            <CheckCircle className="w-10 h-10 text-green-600 dark:text-green-400" />
-          </div>
-        </div>
-        <h1 className="text-4xl font-black text-foreground mb-2">
-          Payment Successful!
-        </h1>
-        <p className="text-muted-foreground text-lg">
-          Your shipment has been confirmed and is now being processed.
-        </p>
-      </div>
-
-      {/* Invoice Receipt */}
-      <InvoiceReceipt
-        invoice={invoice}
-        transactionId={transactionId || undefined}
-        paymentMethod={paymentMethod}
-        onViewDetails={handleViewInvoice}
-      />
-
-      {/* Manual fulfilment: the label is being prepared by our team */}
-      {shipmentId && manualLabel && (
-        <div className="mt-8 bg-brand-blue/5 border border-brand-blue/15 rounded-lg p-6">
-          <h3 className="font-bold text-foreground mb-1">
-            Our team is preparing your shipping label now
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            Most labels are ready shortly during business hours. Orders placed
-            later are handled first thing the next working day. We&apos;ll
-            email the label to you and add it to your shipment page as soon as
-            it&apos;s ready, so there&apos;s nothing more you need to do.
-          </p>
-        </div>
-      )}
-
-      {/* Arrange collection — the next step, on the shipment page */}
-      {shipmentId && !manualLabel && (
-        <div className="mt-8 bg-brand-blue/5 border border-brand-blue/15 rounded-lg p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-bold text-foreground mb-1">
-              One more step: how should we collect it?
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Print your label, then either drop the parcel off or book a
-              courier pickup.
-            </p>
-          </div>
-          <Button
-            onClick={() =>
-              router.push(`/app/shipments/${shipmentId}#fulfillment`)
-            }
-            variant="default"
-            className="shrink-0"
+    <div className="max-w-2xl mx-auto py-4">
+      <section
+        aria-labelledby="payment-ok-h"
+        className="bg-white border border-gray-200 rounded-3xl overflow-hidden"
+      >
+        {/* Confirmation header */}
+        <div className="p-8 bg-eco-bg border-b border-success-bg flex flex-col items-center text-center gap-3">
+          <span className="w-16 h-16 rounded-full bg-success-fg text-white inline-flex items-center justify-center">
+            <Check className="w-8 h-8" strokeWidth={2.6} aria-hidden="true" />
+          </span>
+          <h1
+            id="payment-ok-h"
+            className="font-sans text-2xl md:text-[28px] font-bold leading-9 text-gray-900"
           >
-            Arrange Collection
-          </Button>
+            Payment received. You&apos;re booked.
+          </h1>
+          {refLine && (
+            <span className="font-mono text-sm font-semibold text-gray-700">
+              {refLine}
+            </span>
+          )}
         </div>
-      )}
 
-      {/* Next Steps */}
-      <div className="mt-12 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg p-8">
-        <h3 className="font-bold text-blue-900 dark:text-blue-100 mb-4">
-          What&apos;s Next?
-        </h3>
-        <ul className="space-y-3 text-blue-800 dark:text-blue-200 text-sm">
-          <li className="flex gap-3">
-            <span className="text-base">✓</span>
-            <span>
-              {manualLabel
-                ? "We'll email your label as soon as our team has booked it with the carrier."
-                : "Your label is being prepared. Once it's ready you can print it and choose how to send the parcel."}
+        {/* Body */}
+        <div className="p-6 md:p-8 flex flex-col gap-5">
+          {/* Info banner */}
+          <div className="flex gap-3.5 p-4 rounded-2xl bg-info-bg text-info-fg">
+            <FileText
+              className="w-[22px] h-[22px] shrink-0 mt-0.5"
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
+            <span className="text-sm leading-5">
+              <strong>
+                {manualLabel
+                  ? "Our team is preparing your label."
+                  : "Your label is being prepared."}
+              </strong>{" "}
+              Once it&apos;s ready you can print it and choose how to send the
+              parcel. We&apos;ll email your label too.
             </span>
-          </li>
-          <li className="flex gap-3">
-            <span className="text-base">✓</span>
-            <span>
-              You&apos;ll receive email updates about your package&apos;s
-              progress.
-            </span>
-          </li>
-          <li className="flex gap-3">
-            <span className="text-base">✓</span>
-            <span>
-              Track your shipment in real-time from the Shipments Dashboard.
-            </span>
-          </li>
-        </ul>
-      </div>
+          </div>
 
-      {/* Action Buttons */}
-      <div className="mt-8 flex flex-col sm:flex-row gap-4">
-        <Button
-          onClick={() => router.push(`/app/shipments/${shipmentId}`)}
-          variant="default"
-          className="flex-1"
-        >
-          View Shipment Details
-        </Button>
-        <Button
-          onClick={handleReturnToDashboard}
-          variant="outline"
-          className="flex-1"
-        >
-          Return to Dashboard
-        </Button>
-      </div>
+          {/* 3-step What happens next */}
+          <div className="flex flex-col gap-3">
+            <h2 className="font-sans text-[17px] font-bold text-gray-900">
+              What happens next
+            </h2>
+            <ol className="flex flex-col gap-3 text-[15px] leading-[22px] text-gray-700">
+              <li className="flex items-start gap-3">
+                <span className="w-[26px] h-[26px] rounded-full bg-brand-yellow text-foreground inline-flex items-center justify-center text-[13px] font-extrabold shrink-0">
+                  1
+                </span>
+                <span>
+                  We prepare your label (usually within a few hours).
+                </span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="w-[26px] h-[26px] rounded-full bg-gray-100 text-gray-700 inline-flex items-center justify-center text-[13px] font-extrabold shrink-0">
+                  2
+                </span>
+                <span>Book a courier pickup or find a drop-off point.</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="w-[26px] h-[26px] rounded-full bg-gray-100 text-gray-700 inline-flex items-center justify-center text-[13px] font-extrabold shrink-0">
+                  3
+                </span>
+                <span>Print, attach, hand over. Then track it to the door.</span>
+              </li>
+            </ol>
+          </div>
+
+          {/* Paid invoice summary */}
+          <div className="flex flex-col gap-2 p-4 rounded-2xl bg-gray-50 border border-gray-100">
+            <div className="flex items-center justify-between gap-2 text-sm font-semibold text-gray-900">
+              <span>Invoice {invoice.invoiceNumber}</span>
+              <StatusBadge kind="invoice" status="PAID" small />
+            </div>
+            <div className="flex items-center justify-between gap-2 text-sm text-gray-600">
+              <span>
+                {[shipment?.serviceName, paymentMethod].filter(Boolean).join(" · ")}
+              </span>
+              <strong className="font-bold text-gray-900 tabular-nums">
+                {formatMoney(invoice.totalGrossAmount, invoice.currency || "PLN")}
+              </strong>
+            </div>
+          </div>
+
+          {/* Action buttons */}
+          <div className="flex flex-wrap gap-3 pt-1">
+            {shipmentId && (
+              <Link href={`/app/shipments/${shipmentId}`}>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  iconLeft={<Package strokeWidth={2} />}
+                >
+                  Go to shipment
+                </Button>
+              </Link>
+            )}
+            <Link href={`/app/invoices/${invoice.invoiceId}`}>
+              <Button
+                variant="outline"
+                size="lg"
+                iconLeft={<Download strokeWidth={2} />}
+              >
+                Download receipt
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

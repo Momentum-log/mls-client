@@ -85,6 +85,7 @@ export const useGetShipmentHistory = () => {
   return useQuery<Shipment[], Error>({
     queryKey: ["shipment-history"],
     queryFn: getShipmentHistory,
+    staleTime: 30_000,
   });
 };
 

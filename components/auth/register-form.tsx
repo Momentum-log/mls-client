@@ -1,21 +1,28 @@
 "use client";
 
 import React from "react";
-import { useFormik } from "formik";
-import { z } from "zod";
-import { useRegister } from "@/hooks/auth/use-auth";
-import { Input } from "@/components/ui/input";
-import PasswordInput from "@/components/ui/password-input";
-import { Label } from "@/components/ui/label";
-import Button from "@/components/ui/button";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useFormik } from "formik";
+import { z } from "zod";
+import { AxiosError } from "axios";
+import { Building2, User as UserIcon, UserPlus } from "lucide-react";
+import { useRegister } from "@/hooks/auth/use-auth";
+import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { Button } from "@/components/ui/button";
 import PhoneInputComponent from "@/components/ui/phone-input";
+import { useToast } from "@/hooks/use-toast";
 import { AccountType, RegisterData } from "@/types/auth";
+import { cn } from "@/utils/cn";
 
-const ACCOUNT_TYPE_OPTIONS: { value: AccountType; label: string }[] = [
-  { value: "INDIVIDUAL", label: "Individual" },
-  { value: "BUSINESS", label: "Business" },
+const ACCOUNT_TYPE_OPTIONS: {
+  value: AccountType;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}[] = [
+  { value: "INDIVIDUAL", label: "Individual", icon: UserIcon },
+  { value: "BUSINESS", label: "Business", icon: Building2 },
 ];
 
 const registerSchema = z
@@ -32,8 +39,6 @@ const registerSchema = z
     phone: z.string().min(1, "Phone number is required"),
     confirmPassword: z.string().min(1, "Please confirm your password"),
     accountType: z.enum(["INDIVIDUAL", "BUSINESS"]),
-    // Optional even on a business account — worth prompting for, not worth
-    // blocking sign-up on.
     companyName: z
       .string()
       .max(100, "Company name must be 100 characters or fewer"),
@@ -43,9 +48,6 @@ const registerSchema = z
     message: "Passwords do not match",
     path: ["confirmPassword"],
   })
-  // The server rejects company details on an individual account rather than
-  // dropping them silently, so a wiring bug here would surface as an opaque 400.
-  // Catch it before the request instead.
   .refine(
     (data) => data.accountType === "BUSINESS" || !data.companyName.trim(),
     {
@@ -58,11 +60,9 @@ const registerSchema = z
     path: ["nip"],
   });
 
-import { useToast } from "@/hooks/use-toast";
-import { AxiosError } from "axios";
-
-// ... imports
-
+/**
+ * Customer registration form matching Register.dc.html.
+ */
 const RegisterForm = () => {
   const { mutateAsync: register } = useRegister();
   const router = useRouter();
@@ -110,9 +110,6 @@ const RegisterForm = () => {
         const companyName = values.companyName.trim();
         const nip = values.nip.trim();
 
-        // Built key by key rather than spread: the server rejects `companyName`
-        // and `nip` on an individual account, and rejects empty strings on a
-        // business one, so both must be absent unless they carry a value.
         const registerData: RegisterData = {
           name: values.name,
           email: values.email,
@@ -134,14 +131,12 @@ const RegisterForm = () => {
           duration: isBusiness ? 6000 : 3000,
         });
 
-        // Small delay to let user see the success message before redirecting
         setTimeout(() => {
           router.push("/login?registered=true");
         }, 1500);
       } catch (err) {
         const error = err as AxiosError<{ error: string; details?: string }>;
 
-        // Default values
         let title = "Registration Failed";
         let msg = "Something went wrong. Please try again.";
 
@@ -158,7 +153,7 @@ const RegisterForm = () => {
 
         addToast({
           type: "error",
-          title: title,
+          title,
           message: msg,
           duration: 5000,
         });
@@ -170,11 +165,6 @@ const RegisterForm = () => {
 
   const isBusiness = formik.values.accountType === "BUSINESS";
 
-  /**
-   * Switching back to individual clears the company fields. Leaving stale
-   * values behind would trip the schema guard on submit with inputs the user
-   * can no longer see.
-   */
   const handleAccountTypeChange = (accountType: AccountType) => {
     formik.setFieldValue("accountType", accountType);
     if (accountType === "INDIVIDUAL") {
@@ -184,205 +174,163 @@ const RegisterForm = () => {
   };
 
   return (
-    <form onSubmit={formik.handleSubmit} className="space-y-5">
-      {/* Removed inline error display */}
-
-      {/* Account type. Captured once here so the shipment flow never has to ask
-          whether a declaration is business or individual. Only an admin can
-          change it afterwards. */}
-      <div className="space-y-2">
-        <Label>Account Type</Label>
-        <div className="flex gap-2 p-1 bg-gray-50 rounded-xl border border-gray-200">
-          {ACCOUNT_TYPE_OPTIONS.map((option) => (
+    <form onSubmit={formik.handleSubmit} className="flex flex-col gap-4">
+      {/* Account Type Tabs */}
+      <div
+        role="tablist"
+        aria-label="Account type"
+        className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-[14px]"
+      >
+        {ACCOUNT_TYPE_OPTIONS.map(({ value, label, icon: Icon }) => {
+          const active = formik.values.accountType === value;
+          return (
             <button
-              key={option.value}
+              key={value}
               type="button"
-              onClick={() => handleAccountTypeChange(option.value)}
+              role="tab"
+              aria-selected={active}
+              onClick={() => handleAccountTypeChange(value)}
               disabled={formik.isSubmitting}
-              aria-pressed={formik.values.accountType === option.value}
-              className={`flex-1 py-2.5 px-4 rounded-lg font-bold text-sm transition-all ${
-                formik.values.accountType === option.value
-                  ? "bg-brand-blue text-white shadow-md"
-                  : "text-gray-500 hover:text-gray-900"
-              }`}
+              className={cn(
+                "inline-flex items-center justify-center gap-2 h-11 rounded-[10px] text-[15px] font-bold transition-colors cursor-pointer",
+                active
+                  ? "bg-white text-brand-blue shadow-xs"
+                  : "text-gray-700 hover:text-gray-900",
+              )}
             >
-              {option.label}
+              <Icon className="w-[18px] h-[18px]" strokeWidth={2} aria-hidden="true" />
+              <span>{label}</span>
             </button>
-          ))}
-        </div>
-        <p className="text-xs text-gray-500">
-          {isBusiness
-            ? "We'll use your company details on customs declarations."
-            : "Shipping for a company? Switch to Business."}
-        </p>
+          );
+        })}
       </div>
 
       {isBusiness && (
-        <div className="space-y-5 p-4 rounded-xl bg-gray-50 border border-gray-200">
-          <div className="space-y-2">
-            <Label htmlFor="companyName">Company Name (optional)</Label>
-            <Input
-              id="companyName"
-              name="companyName"
-              type="text"
-              placeholder="Company name"
-              value={formik.values.companyName}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              className={
-                formik.touched.companyName && formik.errors.companyName
-                  ? "border-red-500"
-                  : ""
-              }
-              disabled={formik.isSubmitting}
-            />
-            {formik.touched.companyName && formik.errors.companyName ? (
-              <div className="text-xs text-red-500">
-                {formik.errors.companyName}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="nip">NIP Number (optional)</Label>
-            <Input
-              id="nip"
-              name="nip"
-              type="text"
-              placeholder="NIP / Tax Number"
-              value={formik.values.nip}
-              onChange={formik.handleChange}
-              onBlur={formik.handleBlur}
-              className={
-                formik.touched.nip && formik.errors.nip ? "border-red-500" : ""
-              }
-              disabled={formik.isSubmitting}
-            />
-            {formik.touched.nip && formik.errors.nip ? (
-              <div className="text-xs text-red-500">{formik.errors.nip}</div>
-            ) : null}
-            <p className="text-xs text-gray-500">
-              Add it now and we won&apos;t ask for it on every international
-              shipment.
-            </p>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Input
+            id="companyName"
+            name="companyName"
+            type="text"
+            label="Company name"
+            placeholder="Company name"
+            value={formik.values.companyName}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            error={
+              formik.touched.companyName
+                ? formik.errors.companyName
+                : undefined
+            }
+            disabled={formik.isSubmitting}
+          />
+          <Input
+            id="nip"
+            name="nip"
+            type="text"
+            label="NIP / Tax Number"
+            placeholder="NIP / Tax Number"
+            value={formik.values.nip}
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            error={formik.touched.nip ? formik.errors.nip : undefined}
+            disabled={formik.isSubmitting}
+          />
         </div>
       )}
 
-      <div className="space-y-2">
-        <Label htmlFor="name">Full Name</Label>
-        <Input
-          id="name"
-          name="name"
-          type="text"
-          placeholder="Full name"
-          value={formik.values.name}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
-          className={
-            formik.touched.name && formik.errors.name ? "border-red-500" : ""
-          }
-          disabled={formik.isSubmitting}
-        />
-        {formik.touched.name && formik.errors.name ? (
-          <div className="text-xs text-red-500">{formik.errors.name}</div>
-        ) : null}
-      </div>
+      <Input
+        id="name"
+        name="name"
+        type="text"
+        label="Full name"
+        placeholder="Full name"
+        value={formik.values.name}
+        onChange={formik.handleChange}
+        onBlur={formik.handleBlur}
+        error={formik.touched.name ? formik.errors.name : undefined}
+        disabled={formik.isSubmitting}
+      />
 
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
-        <Input
-          id="email"
-          name="email"
-          type="email"
-          placeholder="Email address"
-          value={formik.values.email}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
-          className={
-            formik.touched.email && formik.errors.email ? "border-red-500" : ""
-          }
-          disabled={formik.isSubmitting}
-        />
-        {formik.touched.email && formik.errors.email ? (
-          <div className="text-xs text-red-500">{formik.errors.email}</div>
-        ) : null}
-      </div>
-      {/* Added phone input */}
-      <div className="space-y-2">
-        <PhoneInputComponent
-          label="Phone Number"
-          value={formik.values.phone}
-          onChange={(value) => formik.setFieldValue("phone", value)}
-          onBlur={() => formik.setFieldTouched("phone", true)}
-          error={formik.errors.phone}
-          touched={formik.touched.phone}
-          disabled={formik.isSubmitting}
-        />
-      </div>
+      <Input
+        id="email"
+        name="email"
+        type="email"
+        label="Email address"
+        placeholder="Email address"
+        value={formik.values.email}
+        onChange={formik.handleChange}
+        onBlur={formik.handleBlur}
+        error={formik.touched.email ? formik.errors.email : undefined}
+        disabled={formik.isSubmitting}
+      />
 
-      <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+      <PhoneInputComponent
+        label="Phone"
+        placeholder="Phone with country code"
+        value={formik.values.phone}
+        onChange={(value) => formik.setFieldValue("phone", value)}
+        onBlur={() => formik.setFieldTouched("phone", true)}
+        error={formik.errors.phone}
+        touched={formik.touched.phone}
+        disabled={formik.isSubmitting}
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <PasswordInput
           id="password"
           name="password"
+          label="Password"
           placeholder="Password"
           value={formik.values.password}
           onChange={formik.handleChange}
           onBlur={formik.handleBlur}
-          className={
-            formik.touched.password && formik.errors.password
-              ? "border-red-500"
-              : ""
-          }
+          error={formik.touched.password ? formik.errors.password : undefined}
           disabled={formik.isSubmitting}
         />
-        {formik.touched.password && formik.errors.password ? (
-          <div className="text-xs text-red-500">{formik.errors.password}</div>
-        ) : null}
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="confirmPassword">Confirm Password</Label>
         <PasswordInput
           id="confirmPassword"
           name="confirmPassword"
+          label="Confirm password"
           placeholder="Confirm password"
           value={formik.values.confirmPassword}
           onChange={formik.handleChange}
           onBlur={formik.handleBlur}
-          className={
-            formik.touched.confirmPassword && formik.errors.confirmPassword
-              ? "border-red-500"
-              : ""
+          error={
+            formik.touched.confirmPassword
+              ? formik.errors.confirmPassword
+              : undefined
           }
           disabled={formik.isSubmitting}
         />
-        {formik.touched.confirmPassword && formik.errors.confirmPassword ? (
-          <div className="text-xs text-red-500">
-            {formik.errors.confirmPassword}
-          </div>
-        ) : null}
       </div>
+
+      {isBusiness && (
+        <p className="p-3.5 rounded-xl bg-accent-light/25 text-accent-dark text-[13px] font-medium leading-[18px]">
+          We review business details. Until approved, you can use the account as
+          an individual.
+        </p>
+      )}
 
       <Button
         type="submit"
-        className="w-full"
-        disabled={formik.isSubmitting}
         variant="primary"
+        size="lg"
+        className="w-full mt-1"
+        isLoading={formik.isSubmitting}
+        iconLeft={<UserPlus strokeWidth={2} />}
       >
-        {formik.isSubmitting ? "Creating account..." : "Sign up"}
+        Create account
       </Button>
 
-      <div className="text-center text-sm text-gray-500 mt-4">
+      <p className="text-center text-[15px] leading-[22px] text-gray-600 pt-1">
         Already have an account?{" "}
         <Link
           href="/login"
-          className="text-brand-blue font-semibold hover:underline"
+          className="font-bold text-brand-blue hover:text-brand-blue-dark"
         >
           Sign in
         </Link>
-      </div>
+      </p>
     </form>
   );
 };

@@ -6,7 +6,10 @@ import "react-phone-input-2/lib/style.css";
 import "@/components/ui/phone-input.css";
 import { cn } from "@/utils/cn";
 
-interface UniversalPhoneInputProps {
+/**
+ * Props for the Momentum Universal PhoneInput component.
+ */
+export interface UniversalPhoneInputProps {
   value: string;
   onChange: (value: string, country: string) => void;
   onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
@@ -22,7 +25,7 @@ interface UniversalPhoneInputProps {
 
 /**
  * Universal PhoneInput component with country code dropdown and flags.
- * Follows the project's flat design philosophy using CSS variables.
+ * Uses the Momentum double-border field styling and CSS token variables.
  */
 export const PhoneInputComponent: React.FC<UniversalPhoneInputProps> = ({
   value,
@@ -31,19 +34,24 @@ export const PhoneInputComponent: React.FC<UniversalPhoneInputProps> = ({
   error,
   touched,
   label,
-  placeholder = "Phone number",
+  placeholder = "Phone with country code",
   className,
   disabled = false,
   id,
 }) => {
+  const hasError = Boolean(touched && error);
+
   return (
-    <div className={cn("w-full space-y-2", className)}>
+    <div className={cn("w-full", className)}>
       {label && (
-        <label className="text-xs font-black uppercase tracking-tight text-gray-700 block mb-2">
+        <label
+          htmlFor={id}
+          className="block text-sm font-semibold text-gray-700 mb-2"
+        >
           {label}
         </label>
       )}
-      <div className="relative">
+      <div className={cn("relative", hasError && "mls-phone-error")}>
         <PhoneInput
           country={"pl"}
           value={value}
@@ -62,26 +70,29 @@ export const PhoneInputComponent: React.FC<UniversalPhoneInputProps> = ({
           searchPlaceholder="Search country..."
           jumpCursorToEnd={true}
           inputClass={cn(
-            "!w-full !h-12 !pl-14 !pr-4 !rounded-xl !border-2 !border-gray-100 !bg-white !text-sm !font-medium !text-gray-900 !transition-all !duration-200 outline-hidden focus:!border-brand-blue/30 focus:!ring-4 focus:!ring-brand-blue/5",
-            touched && error ? "!border-red-500" : "",
-            disabled ? "!bg-gray-50 !cursor-not-allowed" : "",
+            "mls-phone-input !w-full !h-12 !pl-14 !pr-4 !rounded-xl !bg-white !text-sm !font-normal !text-foreground !transition-shadow !duration-200",
+            hasError && "mls-phone-input--error",
+            disabled && "!opacity-50 !cursor-not-allowed",
           )}
           buttonClass={cn(
             "!h-[44px] !bg-transparent !border-none !rounded-l-xl !pl-2 !transition-all !duration-200",
-            disabled ? "!cursor-not-allowed" : "",
+            disabled && "!cursor-not-allowed",
           )}
-          dropdownClass="!rounded-xl !border-gray-100 !shadow-2xl !shadow-black/10 !mt-2 !bg-white !overflow-y-auto"
-          searchClass="!block" // Ensure search box is visible
+          dropdownClass="!rounded-xl !border-gray-200 !shadow-xl !mt-2 !bg-white !overflow-y-auto"
+          searchClass="!block"
           containerClass="!w-full"
           inputProps={{
             id,
             name: "phone",
             autoFocus: false,
+            "aria-invalid": hasError || undefined,
           }}
         />
       </div>
-      {touched && error && (
-        <p className="text-red-500 text-[11px] font-bold mt-1 ml-1">{error}</p>
+      {hasError && (
+        <p role="alert" className="mt-2 text-xs font-medium text-danger">
+          {error}
+        </p>
       )}
     </div>
   );

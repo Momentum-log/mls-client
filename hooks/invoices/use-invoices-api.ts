@@ -12,6 +12,7 @@ export const useGetInvoices = (params: InvoiceListParams) => {
   return useQuery({
     queryKey: ["get-invoices", params],
     queryFn: () => getInvoices(params),
+    staleTime: 30_000,
   });
 };
 

@@ -1,38 +1,26 @@
-/**
- * Invoice Detail Page
- *
- * Dedicated page that displays the full receipt-style invoice UI.
- * Reached after shipment creation or by clicking "View Full Invoice"
- * from the shipment details drawer.
- *
- * Features:
- * - Receipt-style invoice layout (InvoiceReceiptView)
- * - Expiration countdown timer
- * - Pay Now, Download PDF, Send via Email actions
- * - Update Shipment modal for PENDING/EXPIRED invoices
- *
- * @module app/app/invoices/[id]/page
- */
-
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-// import { PdfGenerationStatus } from "@/types/invoice";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  RotateCcw,
+} from "lucide-react";
+import { InvoicesSidebar } from "@/components/invoice/InvoicesSidebar";
 import { InvoiceReceiptView } from "@/components/invoice/InvoiceReceiptView";
 import { UpdateShipmentModal } from "@/components/invoice/UpdateShipmentModal";
 import { useToast } from "@/hooks/use-toast";
-import { FiArrowLeft, FiRefreshCw, FiTruck } from "react-icons/fi";
-import Button from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { useGetInvoice } from "@/hooks/invoices/use-invoices-api";
-import { FaCircleInfo } from "react-icons/fa6";
 import { useAuthStore } from "@/store/auth-store";
 
 /**
- * InvoiceDetailPage Component
- *
- * Fetches invoice data using React Query and displays the receipt-style UI
- * with all CTAs (Pay, Download, Email) and the Update Shipment modal.
+ * Invoice Detail Page matching Invoices.dc.html:
+ * Two-pane layout on desktop (InvoicesSidebar + full InvoiceReceiptView),
+ * expired banner with Update shipment CTA, and two-way link to the shipment.
  */
 export default function InvoiceDetailPage() {
   const params = useParams();
@@ -41,7 +29,6 @@ export default function InvoiceDetailPage() {
   const { user } = useAuthStore();
   const invoiceId = params?.id as string;
 
-  // Fetch invoice using React Query hook
   const {
     data: invoiceResponse,
     isPending: isGettingInvoice,
@@ -49,7 +36,6 @@ export default function InvoiceDetailPage() {
     isError: isGetInvoiceError,
   } = useGetInvoice(invoiceId);
 
-  // Extract invoice and shipment from response
   const invoice = invoiceResponse?.data?.details;
   const shipment = invoiceResponse?.data?.shipment;
 
@@ -69,8 +55,6 @@ export default function InvoiceDetailPage() {
   const itemQuantity = shipment?.customs?.categoryOfItem?.length || 1;
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
-
-  // Check if invoice is expired
   const isInvoiceExpired = invoice?.isExpired ?? false;
 
   const handleUpdateSuccess = () => {
@@ -81,137 +65,108 @@ export default function InvoiceDetailPage() {
     });
   };
 
-  // Loading skeleton
-  if (isGettingInvoice) {
-    return (
-      <div className="container mx-auto py-12 max-w-3xl px-4">
-        <div className="space-y-6 animate-pulse">
-          <div className="h-4 w-32 bg-gray-100 rounded mb-4" />
-          <div className="h-16 w-full bg-gray-100 rounded-2xl" />
-          <div className="h-96 w-full bg-gray-100 rounded-3xl" />
-          <div className="h-14 w-full bg-gray-100 rounded-2xl" />
-        </div>
-      </div>
-    );
-  }
-
-  // Error state
-  if (isGetInvoiceError || gettingInvoiceError) {
-    return (
-      <div className="container mx-auto py-20 max-w-lg px-4 text-center">
-        <div className="bg-red-50 border border-red-100 p-10 rounded-3xl">
-          <div className="w-20 h-20 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-6">
-            <FaCircleInfo className="w-10 h-10" />
-          </div>
-          <h3 className="text-2xl font-black text-red-900 mb-2">
-            Invoice Not Found
-          </h3>
-          <p className="text-red-700 font-medium mb-6">
-            {gettingInvoiceError?.message ||
-              "We could not find the invoice you requested."}
-          </p>
-          <Button
-            onClick={() => router.push("/app/invoices")}
-            variant="primary"
-            className="rounded-2xl"
-          >
-            Back to Invoices
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  // // Derive PDF status from invoice data (no state needed)
-  // const pdfGenerationStatus = invoice?.paymentLink
-  //   ? PdfGenerationStatus.READY
-  //   : PdfGenerationStatus.PENDING;
-
-  // const pdfDownloadUrl = invoice?.paymentLink || null;
-
   return (
-    <div className="container mx-auto py-12 max-w-4xl px-4">
-      {/* Back Button */}
-      <button
-        onClick={() => router.back()}
-        className="flex items-center gap-2 text-gray-400 hover:text-gray-900 transition-colors mb-8"
-      >
-        <FiArrowLeft className="w-4 h-4" />
-        <span className="text-sm font-bold">Back</span>
-      </button>
-
-      {/* Page Header */}
-      <div className="mb-10">
-        <h1 className="text-4xl font-black text-gray-900 tracking-tight mb-2">
-          Invoice
-        </h1>
-        <p className="text-gray-500 font-medium text-lg">
-          Review your invoice and proceed to payment.
-        </p>
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <Link
+            href="/app/invoices"
+            className="lg:hidden self-start inline-flex items-center gap-1.5 text-sm font-semibold text-brand-blue hover:text-brand-blue-dark mb-1"
+          >
+            <ArrowLeft className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+            <span>All invoices</span>
+          </Link>
+          <h1 className="font-sans text-2xl md:text-[30px] font-bold leading-9 tracking-tight text-gray-900">
+            Invoices
+          </h1>
+        </div>
       </div>
 
-      {/* Shipment Info Card (if shipment exists) */}
-      {shipment && (
-        <div className="bg-linear-to-br from-brand-blue/5 to-brand-blue/10 border border-brand-blue/20 rounded-3xl p-6 mb-8">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-            <div className="flex items-start gap-4">
-              <div className="p-3 bg-brand-blue/10 rounded-xl shrink-0">
-                <FiTruck className="w-6 h-6 text-brand-blue" />
-              </div>
-              <div>
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
-                  Shipment Details
-                </p>
-                <h3 className="font-bold text-gray-900 mb-2">
-                  {shipment.serviceName || shipment.serviceType || "Shipment"}
-                </h3>
-                {shipment.customTrackingNumber && (
-                  <p className="text-sm text-gray-600">
-                    <span className="font-semibold">Tracking:</span>{" "}
-                    <span className="font-mono text-brand-blue">
-                      {shipment.customTrackingNumber}
-                    </span>
-                  </p>
-                )}
-              </div>
-            </div>
-            {isInvoiceExpired && (
-              <Button
-                onClick={() => setShowUpdateModal(true)}
-                variant="primary"
-                className="shrink-0 h-12 rounded-xl font-bold flex items-center gap-2 cursor-pointer"
-              >
-                <FiRefreshCw className="w-4 h-4" />
-                Update Shipment
-              </Button>
-            )}
-          </div>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(360px,430px)_1fr] gap-5 items-start">
+        {/* Left pane (desktop): scrolls normally with the page */}
+        <div className="hidden lg:block">
+          <InvoicesSidebar selectedInvoiceId={invoiceId} />
         </div>
-      )}
 
-      {/* Receipt View */}
-      <InvoiceReceiptView
-        invoice={invoice}
-        // pdfGenerationStatus={pdfGenerationStatus}
-        // pdfDownloadUrl={pdfDownloadUrl as string | null}
-        shipmentId={shipment?.id}
-        recipientName={user?.name}
-        recipientAddress={user?.address ?? null}
-        itemQuantity={itemQuantity}
-        serviceDescription={serviceDescription}
-      />
+        {/* Right pane: detail stays pinned at top while scrolling the list */}
+        <div className="flex flex-col gap-4 min-w-0 lg:sticky lg:top-6">
+          {isGettingInvoice ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="h-20 bg-gray-200/70 rounded-3xl" />
+              <div className="h-96 bg-gray-200/70 rounded-3xl" />
+            </div>
+          ) : isGetInvoiceError || gettingInvoiceError ? (
+            <div className="bg-danger-bg border border-danger-tint rounded-3xl p-8 text-center flex flex-col items-center gap-3">
+              <span className="w-12 h-12 rounded-[14px] bg-danger-tint text-danger-fg inline-flex items-center justify-center">
+                <AlertCircle className="w-6 h-6" strokeWidth={2} aria-hidden="true" />
+              </span>
+              <h2 className="font-sans text-xl font-bold text-danger-fg">
+                Invoice not found
+              </h2>
+              <p className="text-sm text-danger-fg/90">
+                {gettingInvoiceError?.message ||
+                  "We could not find the invoice you requested."}
+              </p>
+              <Button
+                onClick={() => router.push("/app/invoices")}
+                variant="primary"
+                size="sm"
+              >
+                Back to invoices
+              </Button>
+            </div>
+          ) : (
+            <>
+              {/* Compact top actions: only Update shipment (when expired) + Open shipment */}
+              {shipment && (
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {isInvoiceExpired && (
+                    <Button
+                      onClick={() => setShowUpdateModal(true)}
+                      variant="outline"
+                      size="sm"
+                      iconLeft={<RotateCcw strokeWidth={2} />}
+                    >
+                      Update shipment
+                    </Button>
+                  )}
+                  <Link
+                    href={`/app/shipments/${shipment.customTrackingNumber || shipment.id}`}
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-brand-blue text-xs font-bold text-white hover:bg-brand-blue-dark transition-colors"
+                  >
+                    <span>Open shipment</span>
+                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+                  </Link>
+                </div>
+              )}
 
-      {/* Update Shipment Modal */}
-      {shipment && (
-        <UpdateShipmentModal
-          isOpen={showUpdateModal}
-          onClose={() => setShowUpdateModal(false)}
-          shipment={shipment}
-          shipmentId={shipment.id}
-          invoiceId={invoiceId}
-          onUpdateSuccess={handleUpdateSuccess}
-        />
-      )}
+              {/* Receipt View */}
+              <InvoiceReceiptView
+                invoice={invoice}
+                shipmentId={shipment?.id}
+                trackingNumber={shipment?.customTrackingNumber}
+                recipientName={user?.name}
+                recipientAddress={user?.address ?? null}
+                itemQuantity={itemQuantity}
+                serviceDescription={serviceDescription}
+                hideTopBanner
+              />
+
+              {/* Update Shipment Modal */}
+              {shipment && (
+                <UpdateShipmentModal
+                  isOpen={showUpdateModal}
+                  onClose={() => setShowUpdateModal(false)}
+                  shipment={shipment}
+                  shipmentId={shipment.id}
+                  invoiceId={invoiceId}
+                  onUpdateSuccess={handleUpdateSuccess}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

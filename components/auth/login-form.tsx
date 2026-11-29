@@ -1,33 +1,26 @@
 "use client";
 
 import React from "react";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useFormik } from "formik";
 import { z } from "zod";
-// import { toFormikValidationSchema } from "zod-formik-adapter";
+import { AxiosError } from "axios";
+import { Clock, LogIn } from "lucide-react";
 import { useLogin } from "@/hooks/auth/use-auth";
 import { Input } from "@/components/ui/input";
-import PasswordInput from "@/components/ui/password-input";
-import { Label } from "@/components/ui/label";
-import Button from "@/components/ui/button";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { PasswordInput } from "@/components/ui/password-input";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { setPersistencePreference } from "@/utils/secure-storage";
 
 const loginSchema = z.object({
   identifier: z.string().min(1, "Email or phone number is required"),
   password: z.string().min(1, "Password is required"),
 });
-import { useToast } from "@/hooks/use-toast";
-import { AxiosError } from "axios";
-import { setPersistencePreference } from "@/utils/secure-storage";
 
 /**
- * Turns the `reason` a forced sign-out redirected with into something worth
- * reading. Falls back to the server's own `details` string, which is the more
- * specific message whenever it sent one.
- *
- * Both spellings of revoked/expired appear because the guide and the OpenAPI
- * description disagree; they mean the same thing.
+ * Maps forced sign-out `reason` query params to a clear user-facing notice.
  */
 const signOutMessage = (
   reason: string | null,
@@ -45,7 +38,7 @@ const signOutMessage = (
     case "EXPIRED":
     case "SESSION_EXPIRED":
     case "NOT_FOUND":
-      return "Your session expired. Please sign in again.";
+      return "Your session expired. Please sign in again; we’ll take you back where you were.";
     case "REUSE_DETECTED":
       return "We ended your session for security reasons. Please sign in again.";
     case "USER_RESTRICTED":
@@ -55,6 +48,9 @@ const signOutMessage = (
   }
 };
 
+/**
+ * Customer sign-in form matching SignIn.dc.html.
+ */
 const LoginForm = () => {
   const { mutateAsync: login } = useLogin();
   const router = useRouter();
@@ -106,15 +102,20 @@ const LoginForm = () => {
           password: values.password,
         });
 
-        // Check for redirect param
-        const redirectUrl = new URLSearchParams(window.location.search).get(
+        const rawRedirect = new URLSearchParams(window.location.search).get(
           "redirect",
         );
-        router.push(redirectUrl || "/app/dashboard");
+        // Only allow local relative paths (reject protocol-relative `//` or external URLs).
+        const safeRedirect =
+          rawRedirect &&
+          rawRedirect.startsWith("/") &&
+          !rawRedirect.startsWith("//")
+            ? rawRedirect
+            : "/app/dashboard";
+        router.push(safeRedirect);
       } catch (err) {
         const error = err as AxiosError<{ error: string; details?: string }>;
 
-        // Default values
         let title = "Login Failed";
         let msg = "An unexpected error occurred.";
 
@@ -127,7 +128,7 @@ const LoginForm = () => {
 
         addToast({
           type: "error",
-          title: title,
+          title,
           message: msg,
           duration: 5000,
         });
@@ -138,99 +139,89 @@ const LoginForm = () => {
   });
 
   return (
-    <form onSubmit={formik.handleSubmit} className="space-y-5">
+    <form onSubmit={formik.handleSubmit} className="flex flex-col gap-4">
       {notice && (
-        <div className="p-4 text-sm text-amber-800 bg-amber-50 rounded-xl border border-amber-100">
-          {notice}
+        <div
+          role="status"
+          className="flex items-start gap-2.5 p-3.5 rounded-xl bg-warning-bg text-warning-fg text-sm font-medium leading-5"
+        >
+          <Clock
+            className="w-[18px] h-[18px] shrink-0 mt-0.5"
+            strokeWidth={2}
+            aria-hidden="true"
+          />
+          <span>{notice}</span>
         </div>
       )}
 
-      <div className="space-y-2">
-        <Label htmlFor="identifier">Email or Phone Number</Label>
-        <Input
-          id="identifier"
-          name="identifier"
-          type="text"
-          placeholder="Email or phone number"
-          value={formik.values.identifier}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
-          className={
-            formik.touched.identifier && formik.errors.identifier
-              ? "border-red-500"
-              : ""
-          }
-          disabled={formik.isSubmitting}
-        />
-        {formik.touched.identifier && formik.errors.identifier ? (
-          <div className="text-xs text-red-500">{formik.errors.identifier}</div>
-        ) : null}
-      </div>
+      <Input
+        id="identifier"
+        name="identifier"
+        type="text"
+        label="Email or phone number"
+        placeholder="Email or phone number"
+        value={formik.values.identifier}
+        onChange={formik.handleChange}
+        onBlur={formik.handleBlur}
+        error={
+          formik.touched.identifier ? formik.errors.identifier : undefined
+        }
+        disabled={formik.isSubmitting}
+      />
 
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="password">Password</Label>
-          <Link
-            href="/auth/forgot-password"
-            className="text-xs text-brand-blue hover:underline"
-          >
-            Forgot password?
-          </Link>
-        </div>
-        <PasswordInput
-          id="password"
-          name="password"
-          placeholder="Password"
-          value={formik.values.password}
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
-          className={
-            formik.touched.password && formik.errors.password
-              ? "border-red-500"
-              : ""
-          }
-          disabled={formik.isSubmitting}
-        />
-        {formik.touched.password && formik.errors.password ? (
-          <div className="text-xs text-red-500">{formik.errors.password}</div>
-        ) : null}
-      </div>
+      <PasswordInput
+        id="password"
+        name="password"
+        label="Password"
+        placeholder="Password"
+        value={formik.values.password}
+        onChange={formik.handleChange}
+        onBlur={formik.handleBlur}
+        error={formik.touched.password ? formik.errors.password : undefined}
+        disabled={formik.isSubmitting}
+      />
 
-      <div className="flex items-center space-x-2">
-        <input
-          type="checkbox"
-          id="rememberMe"
-          name="rememberMe"
-          checked={formik.values.rememberMe}
-          onChange={formik.handleChange}
-          className="h-4 w-4 rounded border-gray-300 text-brand-blue focus:ring-brand-blue"
-        />
-        <Label
-          htmlFor="rememberMe"
-          className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+      <div className="flex items-center justify-between gap-2">
+        <label className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+          <input
+            type="checkbox"
+            id="rememberMe"
+            name="rememberMe"
+            checked={formik.values.rememberMe}
+            onChange={formik.handleChange}
+            className="h-4 w-4 rounded accent-brand-blue"
+          />
+          <span>Remember me for 7 days</span>
+        </label>
+
+        <Link
+          href="/auth/forgot-password"
+          className="text-sm font-semibold text-brand-blue hover:text-brand-blue-dark"
         >
-          Remember me for 7 days
-        </Label>
+          Forgot password?
+        </Link>
       </div>
 
       <Button
         type="submit"
-        className="w-full"
-        disabled={formik.isSubmitting}
         variant="primary"
+        size="lg"
+        className="w-full mt-1"
+        isLoading={formik.isSubmitting}
+        iconLeft={<LogIn strokeWidth={2} />}
       >
-        {formik.isSubmitting ? "Signing in..." : "Sign in"}
+        Sign in
       </Button>
 
-      <div className="text-center text-sm text-gray-500 mt-4">
-        Don&apos;t have an account?{" "}
+      <p className="text-center text-[15px] leading-[22px] text-gray-600 pt-1">
+        New to Momentum?{" "}
         <Link
           href="/register"
-          className="text-brand-blue font-semibold hover:underline"
+          className="font-bold text-brand-blue hover:text-brand-blue-dark"
         >
-          Create account
+          Create an account
         </Link>
-      </div>
+      </p>
     </form>
   );
 };

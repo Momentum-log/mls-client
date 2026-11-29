@@ -1,12 +1,18 @@
 "use client";
 
 import React from "react";
-import { FiEdit2 } from "react-icons/fi";
+import { Check, Pencil } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/utils/cn";
 
-interface StackedSectionProps {
+/**
+ * Props for the Momentum StackedSection booking step container.
+ */
+export interface StackedSectionProps {
   id: string;
   title: string;
+  /** Optional 1-based step number rendered inside the step badge. */
+  stepNumber?: number;
   icon: React.ReactNode;
   children: React.ReactNode;
   summary?: React.ReactNode;
@@ -17,22 +23,15 @@ interface StackedSectionProps {
 }
 
 /**
- * StackedSection component to wrap form sections in the single-page flow.
- * Handles summary vs full edit views with smooth transitions.
- *
- * @param id - Unique identifier for the section
- * @param title - Display title of the section
- * @param icon - Icon to display next to the title
- * @param children - The form content (Edit view)
- * @param summary - The summarized content (Summary view)
- * @param isExpanded - Whether the section is currently open for editing
- * @param isCompleted - Whether the section has been successfully filled
- * @param onEdit - Callback when the user clicks the Edit button
- * @param headerAction - Optional custom header element (visible when expanded)
+ * Collapsible booking step card matching NewShipment.dc.html:
+ * - Completed: compact white card with green check circle, summary, and Edit button.
+ * - Expanded: 2px brand-blue frame with blue step badge and full form body.
+ * - Upcoming: dashed border card.
  */
 export const StackedSection: React.FC<StackedSectionProps> = ({
   id,
   title,
+  stepNumber,
   icon,
   children,
   summary,
@@ -42,90 +41,92 @@ export const StackedSection: React.FC<StackedSectionProps> = ({
   headerAction,
 }) => {
   return (
-    <div
+    <section
       id={id}
-      className={`relative bg-white rounded-3xl border transition-all duration-300 ${
+      className={cn(
+        "relative bg-white transition-all duration-200 overflow-hidden",
         isExpanded
-          ? "border-brand-blue shadow-lg shadow-brand-blue/5 z-20"
+          ? "border-2 border-brand-blue rounded-3xl"
           : isCompleted
-          ? "border-gray-100 hover:border-brand-blue/30 z-10"
-          : "border-gray-50 opacity-50 z-0"
-      } mb-6 overflow-hidden`}
+            ? "border border-gray-200 rounded-[20px] hover:border-brand-blue/40"
+            : "border border-dashed border-gray-300 rounded-[20px]",
+      )}
     >
       {/* Header */}
       <div
-        className={`flex items-center justify-between p-6 md:p-8 ${
-          isExpanded ? "bg-brand-blue/5" : "bg-white"
-        }`}
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-3",
+          isExpanded ? "px-6 pt-6 pb-4" : "px-5 py-4",
+        )}
       >
-        <div className="flex items-center gap-4">
-          <div
-            className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors duration-300 ${
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <span
+            className={cn(
+              "w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 text-sm font-extrabold",
               isExpanded
                 ? "bg-brand-blue text-white"
                 : isCompleted
-                ? "bg-green-100 text-green-600"
-                : "bg-gray-100 text-gray-400"
-            }`}
+                  ? "bg-success-bg text-success-fg"
+                  : "bg-gray-100 text-gray-600",
+            )}
+            aria-hidden="true"
           >
-            {icon}
-          </div>
-          <div>
-            <h3
-              className={`font-bold text-lg transition-colors duration-300 ${
-                isExpanded ? "text-brand-blue" : "text-gray-900"
-              }`}
+            {isCompleted && !isExpanded ? (
+              <Check className="w-4 h-4" strokeWidth={2.6} />
+            ) : stepNumber ? (
+              stepNumber
+            ) : (
+              icon
+            )}
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <h2
+              className={cn(
+                "font-sans font-bold text-gray-900",
+                isExpanded
+                  ? "text-xl leading-7"
+                  : "text-[15px] leading-5",
+              )}
             >
-              {title}
-            </h3>
-            {!isExpanded && isCompleted && (
-              <p className="text-xs text-green-600 font-medium">Completed</p>
+              {stepNumber ? `${stepNumber}. ${title}` : title}
+            </h2>
+            {!isExpanded && isCompleted && summary && (
+              <div className="mt-0.5 text-sm text-gray-600">{summary}</div>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 shrink-0">
           {isExpanded && headerAction}
           {!isExpanded && isCompleted && onEdit && (
             <button
+              type="button"
               onClick={onEdit}
-              className="flex items-center gap-2 text-sm font-semibold text-brand-blue hover:text-brand-blue/80 transition-colors py-2 px-4 rounded-xl border border-brand-blue/20 hover:bg-brand-blue/5 cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[10px] border border-gray-200 bg-white text-[13px] font-semibold text-brand-blue hover:bg-brand-blue-tint transition-colors cursor-pointer"
             >
-              <FiEdit2 className="w-3.5 h-3.5" />
-              Edit
+              <Pencil className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
+              <span>Edit</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Content Area */}
+      {/* Expanded Form Content */}
       <AnimatePresence mode="wait">
-        {isExpanded ? (
+        {isExpanded && (
           <motion.div
             key="edit"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.4, ease: "easeInOut" }}
-            className="p-6 md:p-8 pt-0"
+            transition={{ duration: 0.25, ease: "easeInOut" }}
+            className="px-6 pb-6 pt-1"
           >
             {children}
           </motion.div>
-        ) : (
-          isCompleted &&
-          summary && (
-            <motion.div
-              key="summary"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.3 }}
-              className="p-6 md:p-8 pt-0 bg-white"
-            >
-              <div className="text-sm text-gray-600">{summary}</div>
-            </motion.div>
-          )
         )}
       </AnimatePresence>
-    </div>
+    </section>
   );
 };
