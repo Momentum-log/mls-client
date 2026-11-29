@@ -26,7 +26,8 @@ interface PickupScheduleFormProps {
   isSubmitting: boolean;
 }
 
-const toClock = (time: string) => time.slice(0, 5);
+const toClock = (time: unknown, fallback = "09:00") =>
+  typeof time === "string" && time.length >= 5 ? time.slice(0, 5) : fallback;
 const toSeconds = (time: string) => `${time}:00`;
 
 /**
@@ -43,14 +44,15 @@ export default function PickupScheduleForm({
   onCancel,
   isSubmitting,
 }: PickupScheduleFormProps) {
-  const [scheduledDate, setScheduledDate] = useState(
-    availability.availableDates[0] ?? "",
-  );
+  const availableDates = Array.isArray(availability?.availableDates)
+    ? availability.availableDates
+    : [];
+  const [scheduledDate, setScheduledDate] = useState(availableDates[0] ?? "");
   const [readyTime, setReadyTime] = useState(
-    toClock(availability.defaultReadyTime || "09:00:00"),
+    toClock(availability?.defaultReadyTime, "09:00"),
   );
   const [closeTime, setCloseTime] = useState(
-    toClock(availability.cutoffTime || "17:00:00"),
+    toClock(availability?.cutoffTime, "17:00"),
   );
   const [remarks, setRemarks] = useState("");
 
@@ -126,7 +128,7 @@ export default function PickupScheduleForm({
             onChange={(e) => setScheduledDate(e.target.value)}
             className="w-full bg-white border border-gray-200 rounded-xl px-3 py-2 text-xs font-medium text-gray-900 focus:outline-none focus:border-brand-blue focus:ring-1 focus:ring-brand-blue"
           >
-            {availability.availableDates.map((date) => (
+            {availableDates.map((date) => (
               <option key={date} value={date}>
                 {new Date(date).toLocaleDateString("en-GB", {
                   weekday: "short",

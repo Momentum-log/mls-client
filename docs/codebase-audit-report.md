@@ -1,11 +1,13 @@
 # Codebase Quality & Crash Audit — `mls-client`
 
 Prepared: 2026-11-29  
+Status: **All 14 items resolved (2026-11-29)**  
 Scope: Whole repository (`app/`, `components/`, `api/`, `hooks/`, `store/`, `utils/`, `package.json`, `eslint.config.mjs`)  
-Baseline checks run today:
+Verification after fixes:
 - `bunx tsc --noEmit`: **PASS** (0 errors)
-- `bun run lint`: **PASS with 4 warnings** (0 errors; all 4 warnings are inside `docs/design/mls-dashboard-redesign/design-system/components/bundle.js`)
-- Self-checks (`site-locale.check.ts`, `pagination.check.ts`, `dropoff-centers.check.ts`): **PASS**
+- `bun run lint`: **PASS** (0 errors, 0 warnings)
+- Self-checks (`price.check.ts`, `currency-formatter.check.ts`, `create-shipment-payload.check.ts`, `site-locale.check.ts`, `pagination.check.ts`, `dropoff-centers.check.ts`): **PASS**
+- `bun run build`: **PASS**
 
 ---
 

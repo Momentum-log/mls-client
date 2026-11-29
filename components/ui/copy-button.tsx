@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { FiCopy, FiCheck } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
-import { cn } from "@/components/ui/toast"; // Reusing the cn utility from toast
+import { cn } from "@/utils/cn";
 
 interface CopyButtonProps {
   text: string;

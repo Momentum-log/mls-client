@@ -24,7 +24,7 @@ import {
   type ShipmentStatus,
   type StatusTone,
 } from "@/utils/shipment-status";
-import { getInvoiceStatusLabel } from "@/utils/invoice-helper";
+import { getInvoiceStatusLabel } from "@/utils/invoice-helpers";
 
 export type StatusBadgeTone =
   | StatusTone

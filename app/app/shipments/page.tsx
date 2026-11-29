@@ -81,10 +81,14 @@ function getNextStepHint(status: string): string {
 
 function formatPackageMeta(shipment: Shipment): string {
   const pkgCount = shipment.packages?.length || 1;
-  const totalWeight = shipment.packages?.reduce(
-    (sum, p) => sum + (Number(p.weight) || 0),
-    0,
-  );
+  const totalWeight = shipment.packages?.reduce((sum, p) => {
+    const raw =
+      typeof p.weight === "object" && p.weight !== null
+        ? p.weight.value
+        : p.weight;
+    const val = Number(raw);
+    return sum + (Number.isFinite(val) ? val : 0);
+  }, 0);
   const pkgText = `${pkgCount} ${pkgCount === 1 ? "package" : "packages"}`;
   if (totalWeight && totalWeight > 0) {
     return `${pkgText} · ${Number(totalWeight.toFixed(1))} kg`;

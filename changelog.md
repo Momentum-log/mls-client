@@ -5,6 +5,18 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.60.1] - 2026-11-29 - Codebase audit fixes: error boundaries, security, guards, tests, cleanup
+
+- Added: **Next.js error boundaries** (`app/error.tsx`, `app/app/error.tsx`) so unexpected client-side runtime exceptions show a recovery screen with `Try again` and navigation back to the dashboard/home instead of a blank crash screen.
+- Fixed: **open redirect on login** (`components/auth/login-form.tsx`) by accepting `?redirect=` only when it is a local path (`/` and not `//`).
+- Added: **missing design-system colour tokens** in `app/globals.css` (`@theme inline`) for `white`, `gray-50..900`, `canvas`, `info*`, `danger*`, `field-ring*`, and `shadow-brand`.
+- Fixed: **runtime crash guards** for `getPickupAvailability` and `getShipmentHistory` (`api/shipments/index.ts`, `components/shipment/pickup-schedule-form.tsx`) so wrapped or incomplete API payloads fall back safely instead of throwing.
+- Fixed: **package weight display on My Shipments** (`app/app/shipments/page.tsx`) where `Weight` objects evaluated to `NaN`.
+- Changed: **ESLint configuration** (`eslint.config.mjs`) to ignore `docs/design/**`, bringing `bun run lint` to 0 errors and 0 warnings.
+- Added: **regression checks** for pricing, currency formatting, and booking payloads (`utils/price.check.ts`, `utils/currency-formatter.check.ts`, `utils/create-shipment-payload.check.ts`).
+- Changed: **booking estimate lifecycle extraction** (`hooks/shipments/use-booking-estimate.ts`, `app/app/shipments/new/page.tsx`), deduplicated `cn()` into `@/utils/cn`, and added `staleTime: 30_000` to `useGetShipmentHistory` and `useGetInvoices`.
+- Removed: duplicate `utils/invoice-helper.ts`, 4 unused legacy components (`mobile-header.tsx`, `auth-showcase.tsx`, `ProfileCard.tsx`, `LogoutAction.tsx`), and 5 unused dependencies (`react-hot-toast`, `yup`, `@radix-ui/react-slot`, `crypto-js`, `@types/crypto-js`).
+
 ## [1.60.0] - 2026-11-29 - Customer app redesign
 
 **Requires:** paste the missing design-system token block from `docs/redesign-notes.md` §1.1 into `@theme inline` in `app/globals.css` (not edited directly per project rules).

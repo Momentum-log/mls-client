@@ -106,11 +106,31 @@ export const getFulfillmentOptions = async (id: string) => {
  * Dates and time windows the carrier will collect on.
  * @param id - Shipment ID.
  */
-export const getPickupAvailability = async (id: string) => {
-  const response = await apiClient.get<PickupAvailability>(
+export const getPickupAvailability = async (id: string): Promise<PickupAvailability> => {
+  const response = await apiClient.get<unknown>(
     `/shipments/${id}/pickup-availability`,
   );
-  return response.data;
+  const raw = response.data as Record<string, unknown> | null | undefined;
+  const body =
+    raw && typeof raw === "object" && raw.data && typeof raw.data === "object"
+      ? (raw.data as Record<string, unknown>)
+      : raw ?? {};
+  const availableDates = Array.isArray(body.availableDates)
+    ? body.availableDates.filter((d): d is string => typeof d === "string")
+    : [];
+
+  return {
+    ...(body as unknown as PickupAvailability),
+    availableDates,
+    cutoffTime:
+      typeof body.cutoffTime === "string" ? body.cutoffTime : "17:00:00",
+    accessTime:
+      typeof body.accessTime === "string" ? body.accessTime : "PT2H",
+    defaultReadyTime:
+      typeof body.defaultReadyTime === "string"
+        ? body.defaultReadyTime
+        : "09:00:00",
+  };
 };
 
 /**
@@ -260,8 +280,24 @@ export const trackShipment = async (trackingNumber: string) => {
  * Fetches the shipment history for the authenticated user.
  */
 export const getShipmentHistory = async () => {
-  const response = await apiClient.get("/shipments/get-shipment-history");
-  return response.data;
+  const response = await apiClient.get<unknown>(
+    "/shipments/get-shipment-history",
+  );
+  const raw = response.data;
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    if (Array.isArray(obj.data)) return obj.data;
+    if (Array.isArray(obj.shipments)) return obj.shipments;
+    if (
+      obj.data &&
+      typeof obj.data === "object" &&
+      Array.isArray((obj.data as Record<string, unknown>).shipments)
+    ) {
+      return (obj.data as Record<string, unknown>).shipments as unknown[];
+    }
+  }
+  return [];
 };
 
 /**

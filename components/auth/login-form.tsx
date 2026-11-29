@@ -102,10 +102,17 @@ const LoginForm = () => {
           password: values.password,
         });
 
-        const redirectUrl = new URLSearchParams(window.location.search).get(
+        const rawRedirect = new URLSearchParams(window.location.search).get(
           "redirect",
         );
-        router.push(redirectUrl || "/app/dashboard");
+        // Only allow local relative paths (reject protocol-relative `//` or external URLs).
+        const safeRedirect =
+          rawRedirect &&
+          rawRedirect.startsWith("/") &&
+          !rawRedirect.startsWith("//")
+            ? rawRedirect
+            : "/app/dashboard";
+        router.push(safeRedirect);
       } catch (err) {
         const error = err as AxiosError<{ error: string; details?: string }>;
 

@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useShipmentStore, Address, Package } from "@/store/shipment-store";
 import { type TimelineStep } from "@/components/shipment/vertical-timeline";
 import { StackedSection } from "@/components/shipment/stacked-section";
 import AddressForm from "@/components/shipment/address-form";
 import PackageForm from "@/components/shipment/package-form";
-import { toFiniteNumber, totalPackageWeight } from "@/utils/package-weight";
+import { totalPackageWeight } from "@/utils/package-weight";
 import TierSelection from "@/components/shipment/tier-selection";
 import CustomsForm from "@/components/shipment/customs-form";
 import SummaryDrawer from "@/components/shipment/summary-drawer";
@@ -27,24 +27,18 @@ import {
 } from "@/components/shipment/mobile-booking-bar";
 import { useToast } from "@/hooks/use-toast";
 import Button from "@/components/ui/button";
-import {
-  useGetShippingEstimate,
-  useCreateShipment,
-} from "@/hooks/shipments/use-shipments";
-import { getOrSetGuestId } from "@/utils/auth-helper";
+import { useCreateShipment } from "@/hooks/shipments/use-shipments";
+import { useBookingEstimate } from "@/hooks/shipments/use-booking-estimate";
 import {
   CustomsData,
   HandoverPreference,
-  ShippingEstimateResponse,
   ShippingTier,
   TIER_KEYS,
 } from "@/types/shipping";
 import { formatCurrency, getCurrencyForCountry } from "@/utils/currency-formatter";
-import { getEstimatePayload } from "@/app/(marketing)/shipping-estimate/utils";
 import { useCountryStore } from "@/store/country-store";
 import CurrencySwitcher from "@/components/shipment/currency-switcher";
 import HeavyShipmentModal from "@/components/ui/heavy-shipment-modal";
-import { deepTransformData } from "@/utils/data-transform";
 import { buildCreateShipmentPayload } from "@/utils/create-shipment-payload";
 
 import { AccountVerificationModal } from "@/components/shipment/account-verification-modal";
@@ -111,9 +105,6 @@ export default function NewShipmentPage() {
   // Set when the server sends the customer back to billing, to say why.
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
 
-  const [estimate, setEstimate] = useState<ShippingEstimateResponse | null>(
-    null,
-  );
   const [isSummaryOpen, setIsSummaryOpen] = useState(false);
   const [isHeavyShipmentModalOpen, setIsHeavyShipmentModalOpen] =
     useState(false);
@@ -122,36 +113,30 @@ export default function NewShipmentPage() {
   const { user, isVerificationRequired, error, triggerVerification } =
     useVerification();
 
-  const lastFetchedEstimateSignatureRef = useRef<string | null>(null);
-  const [isFetchingRates, setIsFetchingRates] = useState(false);
-
-  // Branding is a display concern only. `routingRef` and `estimateId` are on
-  // the skip list, so the copy is rewritten while the handles stay intact.
-  const displayTiers = useMemo(
-    () => (estimate?.tiers ? deepTransformData(estimate.tiers) : undefined),
-    [estimate],
-  );
-
-  // Carrier errors are customer-facing too, and carry the carrier's real name
-  // in their text ("FedEx Rate Error: 400"). Brand them like everything else.
-  const displayErrors = useMemo(
-    () => (estimate?.errors ? deepTransformData(estimate.errors) : undefined),
-    [estimate],
-  );
-  // A quote carries its price in every offered currency, so the switcher only
-  // changes which total is shown. Some routes (Momentum's Nigeria <-> EU) are
-  // charged in one currency set by staff, and an older server quotes in one
-  // only: there the switcher would do nothing, so the currency is stated.
-  const laneCurrency = useMemo(() => {
-    const quoted = Object.values(estimate?.tiers ?? {})[0];
-    if (!quoted) return null;
-    if (quoted.price && Object.keys(quoted.price.totals).length > 1) return null;
-    return quoted.price?.currency ?? quoted.currency;
-  }, [estimate]);
-  // What the customer is charged in: the currency shown for the chosen tier.
-  const chargeCurrency = selectedTier
-    ? displayPrice(selectedTier, activeCurrency).currency
-    : activeCurrency;
+  const {
+    estimate,
+    displayTiers,
+    displayErrors,
+    laneCurrency,
+    chargeCurrency,
+    displaySelectedTier,
+    isFetchingRates,
+    invalidateQuote,
+    resetEstimateSignature,
+  } = useBookingEstimate({
+    sender,
+    recipient,
+    packages,
+    customs,
+    isInternational: Boolean(isInternational),
+    countryCode,
+    activeCurrency,
+    expandedSection,
+    selectedTier,
+    setEstimateId,
+    clearEstimate,
+    markSectionIncomplete,
+  });
 
   // Default currency when the customer has not chosen one: the billing country,
   // then the pickup country, else EUR. Never read from an IP address.
@@ -159,34 +144,6 @@ export default function NewShipmentPage() {
   useEffect(() => {
     if (defaultCountry) suggestCurrency(getCurrencyForCountry(defaultCountry));
   }, [defaultCountry, suggestCurrency]);
-  const displaySelectedTier = useMemo(
-    () => (selectedTier ? deepTransformData(selectedTier) : null),
-    [selectedTier],
-  );
-
-  // Rate calculation mutation
-  const { mutate: getRates, isPending: isCalculatingRates } =
-    useGetShippingEstimate({
-      onSuccess: (data) => {
-        setIsFetchingRates(false);
-        setEstimate(data);
-        setEstimateId(data.estimateId);
-      },
-      onError: (error: unknown) => {
-        setIsFetchingRates(false);
-        // A 400 carries a reason meant for the customer, e.g. Nigeria <-> EU
-        // prices being unavailable; anything else gets the generic message.
-        const { statusCode, message } = extractApiError(error);
-        addToast({
-          title: "Calculation Failed",
-          message:
-            statusCode === 400 && message
-              ? message
-              : "Unable to calculate shipping rates. Please check address details.",
-          type: "error",
-        });
-      },
-    });
 
   // Create shipment mutation
   const { mutate: performCreateShipment, isPending: isCreatingShipment } =
@@ -235,7 +192,7 @@ export default function NewShipmentPage() {
   };
 
   useEffect(() => {
-    lastFetchedEstimateSignatureRef.current = null;
+    resetEstimateSignature();
     if (source === "duplicate") {
       // Preservation Mode: Don't reset. Just clean the URL.
       router.replace("/app/shipments/new");
@@ -245,119 +202,6 @@ export default function NewShipmentPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Run ONCE on mount
-
-  /**
-   * Everything that changes what is being shipped, or what it should cost.
-   * Used both to skip redundant re-quotes and to detect a stale one. The
-   * currency is deliberately not part of it: the quote holds every currency.
-   */
-  const shipmentSignature = useMemo(
-    () =>
-      JSON.stringify({
-        sender,
-        recipient,
-        packages,
-        countryCode: countryCode || null,
-        customs: customs || null,
-        isInternational,
-      }),
-    [sender, recipient, packages, countryCode, customs, isInternational],
-  );
-
-  const invalidateQuote = useCallback(() => {
-    setEstimate(null);
-    clearEstimate();
-    lastFetchedEstimateSignatureRef.current = null;
-    markSectionIncomplete("service");
-  }, [clearEstimate, markSectionIncomplete]);
-
-  /**
-   * Discard a quote that no longer describes this shipment.
-   *
-   * The server still resolves a stale `estimateId`, so keeping one around
-   * books the previous quote — a different parcel, at a price the customer
-   * never saw — instead of failing. Deriving this from the signature rather
-   * than from individual change handlers means a new form field cannot forget
-   * to invalidate.
-   */
-  useEffect(() => {
-    if (lastFetchedEstimateSignatureRef.current === null) return;
-    if (lastFetchedEstimateSignatureRef.current === shipmentSignature) return;
-    invalidateQuote();
-  }, [shipmentSignature, invalidateQuote]);
-
-  // Auto-fetch rates if we land on Service Selection (e.g. from Duplicate functionality)
-  useEffect(() => {
-    if (
-      expandedSection !== "service" ||
-      isCalculatingRates ||
-      !sender ||
-      !recipient ||
-      packages.length === 0
-    ) {
-      return;
-    }
-
-    const formattedPackages = packages.map((pkg) => ({
-      weight: {
-        value: parseFloat(toFiniteNumber(pkg.weight).toFixed(2)),
-        units: "KG",
-      },
-      dimensions: {
-        length: parseFloat(toFiniteNumber(pkg.length).toFixed(1)),
-        width: parseFloat(toFiniteNumber(pkg.width).toFixed(1)),
-        height: parseFloat(toFiniteNumber(pkg.height).toFixed(1)),
-        units: "CM",
-      },
-    }));
-
-    const payload = getEstimatePayload(
-      {
-        city: sender.city,
-        countryCode: sender.country,
-        stateOrProvinceCode: sender.stateOrProvinceCode || "",
-        postalCode: sender.postalCode,
-        streetLines: [sender.street],
-        personName: sender.name,
-        phoneNumber: sender.phone,
-      },
-      {
-        city: recipient.city,
-        countryCode: recipient.country,
-        stateOrProvinceCode: recipient.stateOrProvinceCode || "",
-        postalCode: recipient.postalCode,
-        streetLines: [recipient.street],
-        personName: recipient.name,
-        phoneNumber: recipient.phone,
-      },
-      formattedPackages,
-      getOrSetGuestId(),
-      countryCode || undefined,
-      customs || undefined,
-      activeCurrency,
-    );
-
-    if (lastFetchedEstimateSignatureRef.current === shipmentSignature) {
-      return;
-    }
-
-    lastFetchedEstimateSignatureRef.current = shipmentSignature;
-    setIsFetchingRates(true);
-    getRates(payload);
-  }, [
-    shipmentSignature,
-    expandedSection,
-    isCalculatingRates,
-    sender,
-    recipient,
-    packages,
-    getRates,
-    countryCode,
-    customs,
-    addToast,
-    isInternational,
-    activeCurrency,
-  ]);
 
   const steps: TimelineStep[] = useMemo(() => {
     const arr: TimelineStep[] = [

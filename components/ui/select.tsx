@@ -2,18 +2,10 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDown, Search } from "lucide-react";
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
 import { motion, AnimatePresence } from "framer-motion";
+import { cn } from "@/utils/cn";
 import { foldForSearch, matchesSearch } from "@/utils/search-text";
 import { fieldClasses, fieldErrorClasses } from "@/components/ui/input";
-
-/**
- * Merges Tailwind class names safely.
- */
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
 
 /**
  * Single selectable option for the Select component.

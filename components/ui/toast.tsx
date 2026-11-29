@@ -3,13 +3,7 @@
 import React, { useEffect } from "react";
 import { Check, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
 import { Toast, useToast } from "@/hooks/use-toast";
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
 
 const toastVariants = {
   initial: { opacity: 0, y: -16, scale: 0.96 },
