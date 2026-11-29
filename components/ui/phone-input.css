@@ -1,14 +1,16 @@
 /* Momentum double-border theme tweaks for react-phone-input-2 */
 .react-tel-input .form-control.mls-phone-input {
-  border: 2px solid var(--color-brand-blue, #005db1) !important;
+  border: 2px solid var(--color-field-ring, #a9cbec) !important;
   background-color: var(--color-white, #ffffff) !important;
   box-shadow:
     0 0 0 3px var(--color-white, #ffffff),
     0 0 0 5px var(--color-field-ring, #a9cbec) !important;
+  transition: border-color 200ms, box-shadow 200ms;
 }
 
 .react-tel-input .form-control.mls-phone-input:focus {
   outline: none !important;
+  border-color: var(--color-brand-blue, #005db1) !important;
   box-shadow:
     0 0 0 3px var(--color-white, #ffffff),
     0 0 0 6px var(--color-field-ring-focus, #3b82d6) !important;
@@ -22,6 +24,7 @@
 }
 
 .react-tel-input .form-control.mls-phone-input--error:focus {
+  border-color: var(--color-danger, #dc2626) !important;
   box-shadow:
     0 0 0 3px var(--color-white, #ffffff),
     0 0 0 6px var(--color-danger, #dc2626) !important;
