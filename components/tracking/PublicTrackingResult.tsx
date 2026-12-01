@@ -96,7 +96,13 @@ export default function PublicTrackingResult({ data }: PublicTrackingResultProps
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <span className="font-mono text-[13px] text-gray-500">{trackingNumber}</span>
+          <span className="font-mono text-[13px] text-gray-500">
+            {trackingNumber}
+            {shipment.carrierTrackingNumber &&
+            shipment.carrierTrackingNumber !== trackingNumber
+              ? ` · Carrier: ${shipment.carrierTrackingNumber}`
+              : ""}
+          </span>
           <h2
             id="st-h"
             className="m-0 font-satoshi text-[26px] font-bold leading-8 tracking-[-0.02em] text-gray-900 sm:text-[30px] sm:leading-9"
@@ -105,6 +111,16 @@ export default function PublicTrackingResult({ data }: PublicTrackingResultProps
               ? `Shipment to ${shipment.dropoffAddress.city}`
               : getStatusLabel(status)}
           </h2>
+          {shipment.carrierTrackingUrl && (
+            <a
+              href={shipment.carrierTrackingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="self-start text-sm font-semibold text-brand-blue hover:text-brand-blue-dark underline underline-offset-2"
+            >
+              Track on carrier site
+            </a>
+          )}
         </div>
         <span
           className={cn(

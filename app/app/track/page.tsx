@@ -283,6 +283,11 @@ export default function TrackShipmentPage() {
               <div className="flex flex-col gap-1">
                 <span className="font-mono text-[13px] font-medium text-gray-500">
                   {trackingResponse.trackingNumber}
+                  {trackingResponse.shipment?.carrierTrackingNumber &&
+                  trackingResponse.shipment.carrierTrackingNumber !==
+                    trackingResponse.trackingNumber
+                    ? ` · Carrier: ${trackingResponse.shipment.carrierTrackingNumber}`
+                    : ""}
                   {trackingResponse.shipment ? " · your shipment" : ""}
                 </span>
                 <h2
@@ -293,15 +298,27 @@ export default function TrackShipmentPage() {
                     ? `${getStatusLabel(trackingResponse.shipmentStatus)} — ${trackingResponse.shipment.dropoffAddress.city}`
                     : getStatusLabel(trackingResponse.shipmentStatus)}
                 </h2>
-                {trackingResponse.carrierStatus && (
-                  <span className="self-start mt-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700">
-                    Carrier wording: &ldquo;{trackingResponse.carrierStatus}&rdquo;
-                  </span>
-                )}
+                {trackingResponse.carrierStatus &&
+                  trackingResponse.carrierStatus !== "TRACKING_NOT_AVAILABLE" && (
+                    <span className="self-start mt-1 text-xs font-medium px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700">
+                      Carrier wording: &ldquo;{trackingResponse.carrierStatus}&rdquo;
+                    </span>
+                  )}
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <StatusBadge status={trackingResponse.shipmentStatus} />
+                {trackingResponse.shipment?.carrierTrackingUrl && (
+                  <a
+                    href={trackingResponse.shipment.carrierTrackingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-sm font-bold text-brand-blue hover:text-brand-blue-dark"
+                  >
+                    <span>Track on carrier site</span>
+                    <ArrowRight className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                  </a>
+                )}
                 {trackingResponse.shipment?.id && (
                   <Link
                     href={`/app/shipments/${trackingResponse.shipment.customTrackingNumber || trackingResponse.shipment.id}`}

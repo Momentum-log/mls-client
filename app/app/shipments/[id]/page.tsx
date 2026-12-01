@@ -31,7 +31,8 @@ import { SupportButtons } from "@/components/ui/support-buttons";
 import CopyButton from "@/components/ui/copy-button";
 import ShipmentCancellation from "@/components/shipment/shipment-cancellation";
 import { NextStepCard } from "@/components/shipment/next-step-card";
-import { getLabelLinkProps } from "@/utils/label-link";
+import { getLabelLinkProps, isServerLabelPath } from "@/utils/label-link";
+import { downloadShipmentLabel } from "@/api/shipments";
 import { hasNoJourney } from "@/utils/shipment-status";
 import { formatMoney, formatShipmentRoute } from "@/components/dashboard/dashboard-utils";
 
@@ -95,6 +96,8 @@ export default function ShipmentDetailsPage() {
     return { shipment: cleanedData, trackingResponse: tr };
   }, [rawData]);
 
+  const [isDownloadingLabel, setIsDownloadingLabel] = useState(false);
+
   const handleShareTracking = () => {
     const tracking = shipment?.customTrackingNumber || id;
     const url = `${window.location.origin}/track-shipment/${encodeURIComponent(tracking)}?view=public`;
@@ -103,6 +106,30 @@ export default function ShipmentDetailsPage() {
       message: "Public tracking link copied to clipboard",
       type: "success",
     });
+  };
+
+  const handleDownloadLabel = async () => {
+    if (!shipment || isDownloadingLabel) return;
+    setIsDownloadingLabel(true);
+    try {
+      const blob = await downloadShipmentLabel(shipment.id);
+      const url = URL.createObjectURL(blob);
+      const ref = shipment.customTrackingNumber || shipment.id;
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `MLS-${ref}.pdf`.toUpperCase();
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch {
+      addToast({
+        message: "Could not download the shipping label. Please try again.",
+        type: "error",
+      });
+    } finally {
+      setIsDownloadingLabel(false);
+    }
   };
 
   if (isLoading) {
@@ -207,6 +234,21 @@ export default function ShipmentDetailsPage() {
             {shipment.serviceName ? ` · ${shipment.serviceName}` : ""} · booked{" "}
             {bookedDate}
           </p>
+          {shipment.carrierTrackingNumber &&
+            shipment.carrierTrackingNumber !== shipment.customTrackingNumber && (
+              <div className="flex items-center gap-2 text-xs font-medium text-gray-600">
+                <span>
+                  Carrier tracking:{" "}
+                  <strong className="font-mono text-gray-900">
+                    {shipment.carrierTrackingNumber}
+                  </strong>
+                </span>
+                <CopyButton
+                  text={shipment.carrierTrackingNumber}
+                  tooltipText="Copy carrier tracking number"
+                />
+              </div>
+            )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -219,18 +261,29 @@ export default function ShipmentDetailsPage() {
             <span>Share public tracking</span>
           </button>
 
-          {shipment.labelUrl && (
-            <a
-              {...getLabelLinkProps(
-                shipment.labelUrl,
-                shipment.customTrackingNumber,
-              )}
-              className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-foreground hover:bg-gray-50 transition-colors"
-            >
-              <Download className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-              <span>Label PDF</span>
-            </a>
-          )}
+          {shipment.labelUrl &&
+            (isServerLabelPath(shipment.labelUrl) ? (
+              <button
+                type="button"
+                onClick={handleDownloadLabel}
+                disabled={isDownloadingLabel}
+                className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-foreground hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <Download className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                <span>{isDownloadingLabel ? "Downloading…" : "Label PDF"}</span>
+              </button>
+            ) : (
+              <a
+                {...getLabelLinkProps(
+                  shipment.labelUrl,
+                  shipment.customTrackingNumber,
+                )}
+                className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-foreground hover:bg-gray-50 transition-colors"
+              >
+                <Download className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
+                <span>Label PDF</span>
+              </a>
+            ))}
 
           {shipment.carrierTrackingUrl && (
             <a
@@ -409,26 +462,47 @@ export default function ShipmentDetailsPage() {
                 Documents
               </h2>
 
-              {shipment.labelUrl && (
-                <a
-                  id="label"
-                  {...getLabelLinkProps(
-                    shipment.labelUrl,
-                    shipment.customTrackingNumber,
-                  )}
-                  className="flex items-center justify-between min-h-[44px] px-3.5 rounded-xl bg-gray-50 hover:bg-brand-blue-tint text-sm font-semibold text-foreground transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2 truncate">
-                    <Download
-                      className="w-4 h-4 text-brand-blue shrink-0"
-                      strokeWidth={2}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{trackingNumber}.pdf</span>
-                  </span>
-                  <span className="text-brand-blue shrink-0 ml-2">Download</span>
-                </a>
-              )}
+              {shipment.labelUrl &&
+                (isServerLabelPath(shipment.labelUrl) ? (
+                  <button
+                    id="label"
+                    type="button"
+                    onClick={handleDownloadLabel}
+                    disabled={isDownloadingLabel}
+                    className="flex items-center justify-between min-h-[44px] px-3.5 rounded-xl bg-gray-50 hover:bg-brand-blue-tint text-sm font-semibold text-foreground transition-colors cursor-pointer text-left disabled:opacity-60"
+                  >
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <Download
+                        className="w-4 h-4 text-brand-blue shrink-0"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{trackingNumber}.pdf</span>
+                    </span>
+                    <span className="text-brand-blue shrink-0 ml-2">
+                      {isDownloadingLabel ? "Downloading…" : "Download"}
+                    </span>
+                  </button>
+                ) : (
+                  <a
+                    id="label"
+                    {...getLabelLinkProps(
+                      shipment.labelUrl,
+                      shipment.customTrackingNumber,
+                    )}
+                    className="flex items-center justify-between min-h-[44px] px-3.5 rounded-xl bg-gray-50 hover:bg-brand-blue-tint text-sm font-semibold text-foreground transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <Download
+                        className="w-4 h-4 text-brand-blue shrink-0"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{trackingNumber}.pdf</span>
+                    </span>
+                    <span className="text-brand-blue shrink-0 ml-2">Download</span>
+                  </a>
+                ))}
 
               {rawData?.invoice && (
                 <button

@@ -25,6 +25,7 @@ const DEFAULT_SKIP_KEYS = new Set([
   "pickupLocationCode",
   "customTrackingNumber",
   "carrierTrackingNumber",
+  "carrierTrackingUrl",
   // A hosted URL (fedex.com) or a base64 PDF; either breaks if rewritten.
   "labelUrl",
 ]);

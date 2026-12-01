@@ -374,14 +374,17 @@ export function NextStepCard({
         )}
       </div>
 
-      {hasLabel && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 px-6 py-4 border-t border-gray-100 bg-gray-50 text-[13px] font-medium text-gray-700">
-          <span className="font-bold text-gray-900">Before handover:</span>
-          <span>1 · Print the label</span>
-          <span>2 · Attach it flat on the largest side</span>
-          <span>3 · Hand it over or drop it off</span>
-        </div>
-      )}
+      {hasLabel &&
+        !["IN_TRANSIT", "DELIVERED", "COMPLETED", "CANCELLED"].includes(
+          shipmentStatus.toUpperCase(),
+        ) && (
+          <div className="flex flex-wrap gap-x-4 gap-y-1 px-6 py-4 border-t border-gray-100 bg-gray-50 text-[13px] font-medium text-gray-700">
+            <span className="font-bold text-gray-900">Before handover:</span>
+            <span>1 · Print the label</span>
+            <span>2 · Attach it flat on the largest side</span>
+            <span>3 · Hand it over or drop it off</span>
+          </div>
+        )}
     </section>
   );
 }
