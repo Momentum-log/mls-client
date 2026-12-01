@@ -135,8 +135,9 @@ export default function PaymentSuccessPage() {
                   ? "Our team is preparing your label."
                   : "Your label is being prepared."}
               </strong>{" "}
-              Once it&apos;s ready you can print it and choose how to send the
-              parcel. We&apos;ll email your label too.
+              {manualLabel
+                ? "We'll email your label as an attachment and add it to your shipment page as soon as it's ready."
+                : "Once it's ready you can print it and choose how to send the parcel. We'll email your label too."}
             </span>
           </div>
 
@@ -151,14 +152,18 @@ export default function PaymentSuccessPage() {
                   1
                 </span>
                 <span>
-                  We prepare your label (usually within a few hours).
+                  We prepare your label and email it to you as a PDF attachment.
                 </span>
               </li>
               <li className="flex items-start gap-3">
                 <span className="w-[26px] h-[26px] rounded-full bg-gray-100 text-gray-700 inline-flex items-center justify-center text-[13px] font-extrabold shrink-0">
                   2
                 </span>
-                <span>Book a courier pickup or find a drop-off point.</span>
+                <span>
+                  {manualLabel
+                    ? "We confirm your chosen courier pickup or drop-off details."
+                    : "Book a courier pickup or find a drop-off point."}
+                </span>
               </li>
               <li className="flex items-start gap-3">
                 <span className="w-[26px] h-[26px] rounded-full bg-gray-100 text-gray-700 inline-flex items-center justify-center text-[13px] font-extrabold shrink-0">

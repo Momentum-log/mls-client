@@ -62,6 +62,8 @@ function getNextStepHint(status: string): string {
       return "Pay to confirm";
     case "PAYMENT_FAILED":
       return "Pay again";
+    case "LABEL_PENDING":
+      return "Label being prepared";
     case "AWAITING_FULFILLMENT":
       return "Book a pickup";
     case "AWAITING_DROPOFF":

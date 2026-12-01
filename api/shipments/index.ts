@@ -277,6 +277,17 @@ export const trackShipment = async (trackingNumber: string) => {
 };
 
 /**
+ * Downloads the stored shipping label PDF as a Blob via the authenticated endpoint.
+ * @param shipmentId - Shipment ID or custom tracking number.
+ */
+export const downloadShipmentLabel = async (shipmentId: string): Promise<Blob> => {
+  const response = await apiClient.get<Blob>(`/shipments/${shipmentId}/label`, {
+    responseType: "blob",
+  });
+  return response.data;
+};
+
+/**
  * Fetches the shipment history for the authenticated user.
  */
 export const getShipmentHistory = async () => {

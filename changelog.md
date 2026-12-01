@@ -5,6 +5,17 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.60.2] - 2026-12-01 - Manual label download and tracking fixes
+
+**Requires:** `mls-server` authenticated label download endpoint (`GET /api/shipments/:id/label`).
+
+- **Added**: authenticated PDF label download (`downloadShipmentLabel` + `isServerLabelPath`) on Shipment Detail header and Documents card for S3/R2-backed labels.
+- **Fixed**: `carrierTrackingUrl` added to `DEFAULT_SKIP_KEYS` in `utils/carrier-branding.ts` so external carrier tracking domains are no longer rewritten to `mls.com`.
+- **Fixed**: public tracking (`/track-shipment` and `/track-shipment/[id]`) no longer misclassifies paid `LABEL_PENDING` / pre-scan manual shipments as unpaid (`CREATED`).
+- **Changed**: display `carrierTrackingNumber` and `carrierTrackingUrl` on Shipment Detail, `/app/track`, and `PublicTrackingResult`; suppress raw `TRACKING_NOT_AVAILABLE` in `/app/track`; show `pickupConfirmationCode` and `pickupLocationCode` in `FulfillmentPanel` for manual pickups; hide `"Before handover"` checklist once in transit/delivered/cancelled; improve `LABEL_PENDING` copy in My Shipments and Payment Success.
+- **Added**: regression check `utils/carrier-branding.check.ts`.
+- Verification: `bunx tsc --noEmit`, `bun run lint`, and `bun run utils/carrier-branding.check.ts` pass.
+
 ## [1.60.1] - 2026-11-29 - Codebase audit fixes: error boundaries, security, guards, tests, cleanup
 
 - Added: **Next.js error boundaries** (`app/error.tsx`, `app/app/error.tsx`) so unexpected client-side runtime exceptions show a recovery screen with `Try again` and navigation back to the dashboard/home instead of a blank crash screen.

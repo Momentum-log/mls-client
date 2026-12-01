@@ -382,6 +382,27 @@ export default function FulfillmentPanel({
                 )}
               </p>
             )}
+            {isPickupConfirmed && (pickupConfirmationCode || pickupLocationCode) && (
+              <p className="text-xs text-gray-600 font-medium pt-0.5">
+                {pickupConfirmationCode && (
+                  <span>
+                    Confirmation code:{" "}
+                    <strong className="font-mono text-gray-900">
+                      {pickupConfirmationCode}
+                    </strong>
+                  </span>
+                )}
+                {pickupConfirmationCode && pickupLocationCode && " · "}
+                {pickupLocationCode && (
+                  <span>
+                    Location:{" "}
+                    <strong className="font-mono text-gray-900">
+                      {pickupLocationCode}
+                    </strong>
+                  </span>
+                )}
+              </p>
+            )}
             {options.handoverMessage && (
               <p className="text-xs text-gray-500 font-medium pt-1">
                 {options.handoverMessage}

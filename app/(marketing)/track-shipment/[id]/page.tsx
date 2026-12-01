@@ -65,10 +65,7 @@ export default function TrackShipmentByIdPage() {
         // no carrier tracking number exists yet.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const responseData = cleanedData as any;
-        if (
-          responseData.shipmentStatus === "CREATED" ||
-          responseData.message?.includes("Carrier tracking not yet available")
-        ) {
+        if (responseData.shipmentStatus === "CREATED") {
           setTrackingData(buildUnpaidTrackingResponse(trackingId));
           return;
         }
@@ -82,12 +79,7 @@ export default function TrackShipmentByIdPage() {
         console.error(error);
 
         // Handle Unpaid (CREATED) shipment error response
-        if (
-          error.response?.data?.shipmentStatus === "CREATED" ||
-          error.response?.data?.message?.includes(
-            "Carrier tracking not yet available"
-          )
-        ) {
+        if (error.response?.data?.shipmentStatus === "CREATED") {
           setTrackingData(buildUnpaidTrackingResponse(trackingId));
           return;
         }
