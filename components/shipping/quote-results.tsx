@@ -9,6 +9,7 @@ import { formatCurrency } from "@/utils/currency-formatter";
 import type { QuoteNotice, Rate, RouteFootnote as Footnote } from "@/types/shipping";
 import { displayPrice } from "@/utils/price";
 import { useAuthStore } from "@/store/auth-store";
+import { useSiteLocale } from "@/hooks/use-site-locale";
 import {
   savePendingQuote,
   type PendingQuoteDraft,
@@ -62,6 +63,8 @@ const QuoteResults: FC<QuoteResultsProps> = ({
   const [selected, setSelected] = useState(0);
   const router = useRouter();
   const isAuthenticated = useAuthStore((s) => Boolean(s.user));
+  const { locale } = useSiteLocale();
+  const isPl = locale === "pl";
 
   if (isLoading) {
     return (
@@ -73,7 +76,9 @@ const QuoteResults: FC<QuoteResultsProps> = ({
         <div className="flex items-center gap-3">
           <LoaderCircle className="h-5 w-5 animate-spin text-brand-blue" aria-hidden="true" />
           <span className="text-[15px] font-semibold text-gray-900">
-            Calculating rates across our courier networks…
+            {isPl
+              ? "Obliczanie stawek w naszych sieciach kurierskich…"
+              : "Calculating rates across our courier networks…"}
           </span>
         </div>
         <div className="flex animate-pulse flex-col gap-3" aria-hidden="true">
@@ -99,7 +104,9 @@ const QuoteResults: FC<QuoteResultsProps> = ({
       <div className={cn(panelClass, "flex flex-col items-center gap-3 py-12 text-center")}>
         <CircleAlert className="h-10 w-10 text-gray-300" aria-hidden="true" />
         <p className="m-0 max-w-[280px] text-gray-500">
-          Fill out the form to see your shipping options.
+          {isPl
+            ? "Wypełnij formularz, aby zobaczyć dostępne opcje wysyłki."
+            : "Fill out the form to see your shipping options."}
         </p>
       </div>
     );
@@ -116,10 +123,13 @@ const QuoteResults: FC<QuoteResultsProps> = ({
   if (rates.length === 0) {
     return (
       <div className={cn(panelClass, "flex flex-col gap-4")}>
-        <h2 className="m-0 font-satoshi text-xl font-bold text-gray-900">No rates found</h2>
+        <h2 className="m-0 font-satoshi text-xl font-bold text-gray-900">
+          {isPl ? "Brak dostępnych stawek" : "No rates found"}
+        </h2>
         <p className="m-0 text-sm leading-relaxed text-gray-600">
-          We couldn&apos;t retrieve shipping rates for this address. This usually
-          happens if the address is incomplete or unrecognized by our carriers.
+          {isPl
+            ? "Nie udało się pobrać stawek wysyłki dla tego adresu. Zazwyczaj oznacza to niepełny lub nierozpoznany adres."
+            : "We couldn't retrieve shipping rates for this address. This usually happens if the address is incomplete or unrecognized by our carriers."}
         </p>
         {errors.length > 0 && (
           <div className="rounded-xl bg-warning-bg p-4 text-left text-xs text-warning-fg">
@@ -131,7 +141,7 @@ const QuoteResults: FC<QuoteResultsProps> = ({
           </div>
         )}
         <Button variant="outline" onClick={onReviewAddresses}>
-          Review Addresses
+          {isPl ? "Sprawdź adresy" : "Review Addresses"}
         </Button>
       </div>
     );
@@ -142,7 +152,9 @@ const QuoteResults: FC<QuoteResultsProps> = ({
   return (
     <section aria-labelledby="opt-h" className="flex flex-col gap-4">
       <h2 id="opt-h" className="m-0 font-satoshi text-xl font-bold leading-7 text-gray-900">
-        {rates.length} {rates.length === 1 ? "option" : "options"} for your shipment
+        {isPl
+          ? `${rates.length} ${rates.length === 1 ? "opcja" : "opcje"} dla Twojej przesyłki`
+          : `${rates.length} ${rates.length === 1 ? "option" : "options"} for your shipment`}
       </h2>
       <div role="radiogroup" aria-labelledby="opt-h" className={cn(panelClass, "flex flex-col gap-3")}>
         {rates.map((rate, index) => {
@@ -177,16 +189,22 @@ const QuoteResults: FC<QuoteResultsProps> = ({
       <QuoteNotices notices={notices} />
       <div className={cn(panelClass, "flex flex-col gap-4")}>
         <div className="flex flex-col gap-0.5">
-          <span className="text-sm font-medium text-gray-500">Selected: {chosen.serviceName}</span>
+          <span className="text-sm font-medium text-gray-500">
+            {isPl ? "Wybrano:" : "Selected:"} {chosen.serviceName}
+          </span>
           <span className="text-[28px] font-extrabold leading-[34px] text-gray-900">{priceOf(chosen, currency)}</span>
         </div>
         <PriceSummary price={displayPrice(chosen, currency)} showVat={false} />
         <RouteFootnote footnote={footnote} reverseCharge={reverseChargeFootnote} />
         <span className="text-xs leading-relaxed text-gray-500">
-          The price is all-inclusive. VAT is confirmed at booking from your billing details.
+          {isPl
+            ? "Cena jest całkowita. Stawka VAT zostanie potwierdzona przy rezerwacji na podstawie danych rozliczeniowych."
+            : "The price is all-inclusive. VAT is confirmed at booking from your billing details."}
         </span>
         <span className="text-[13px] leading-[18px] text-gray-500">
-          Booking needs a free account. Prices are held for a limited time, then refreshed.
+          {isPl
+            ? "Rezerwacja wymaga bezpłatnego konta. Ceny są utrzymywane przez ograniczony czas, a następnie odświeżane."
+            : "Booking needs a free account. Prices are held for a limited time, then refreshed."}
         </span>
         <button
           type="button"
@@ -208,7 +226,7 @@ const QuoteResults: FC<QuoteResultsProps> = ({
           }}
           className="inline-flex h-[52px] items-center justify-center rounded-xl bg-brand-blue px-6 text-base font-bold text-white no-underline hover:bg-brand-blue-dark cursor-pointer"
         >
-          Continue to booking
+          {isPl ? "Przejdź do rezerwacji" : "Continue to booking"}
         </button>
       </div>
     </section>

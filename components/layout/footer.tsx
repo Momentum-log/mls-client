@@ -23,8 +23,8 @@ export default function Footer() {
     {
       title: t.shipTitle,
       links: [
-        { href: "/shipping-estimate", label: t.quote },
-        { href: "/track-shipment", label: t.track },
+        { href: localePath(locale, "/shipping-estimate"), label: t.quote },
+        { href: localePath(locale, "/track-shipment"), label: t.track },
         { href: localePath(locale, "/ship"), label: t.business },
         { href: "/login", label: t.signIn },
       ],
@@ -123,16 +123,16 @@ export default function Footer() {
             <span>{t.legalIds}</span>
           </span>
           <div className="flex flex-wrap gap-5">
-            <Link href="/terms" className="text-navy-muted no-underline hover:text-white">
+            <Link href={localePath(locale, "/terms")} className="text-navy-muted no-underline hover:text-white">
               {t.terms}
             </Link>
-            <Link href="/refund-policy" className="text-navy-muted no-underline hover:text-white">
+            <Link href={localePath(locale, "/refund-policy")} className="text-navy-muted no-underline hover:text-white">
               {t.refundPolicy}
             </Link>
-            <Link href="/privacy" className="text-navy-muted no-underline hover:text-white">
+            <Link href={localePath(locale, "/privacy")} className="text-navy-muted no-underline hover:text-white">
               {t.privacy}
             </Link>
-            <Link href="/cookies" className="text-navy-muted no-underline hover:text-white">
+            <Link href={localePath(locale, "/cookies")} className="text-navy-muted no-underline hover:text-white">
               {t.cookies}
             </Link>
           </div>

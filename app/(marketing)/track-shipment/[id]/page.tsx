@@ -11,11 +11,14 @@ import { useToast } from "@/hooks/use-toast";
 import { AxiosError } from "axios";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/store/auth-store";
+import { useSiteLocale } from "@/hooks/use-site-locale";
+import { localePath } from "@/utils/site-locale";
 import { buildUnpaidTrackingResponse } from "@/utils/tracking-fallbacks";
 
 export default function TrackShipmentByIdPage() {
   const params = useParams();
   const router = useRouter();
+  const { locale } = useSiteLocale();
   const { id } = params;
   const trackingId = Array.isArray(id) ? id[0] : id; // Handle potential array
   // A signed-in customer lands here with `?view=public` when the shipment
@@ -116,7 +119,9 @@ export default function TrackShipmentByIdPage() {
   return (
     <TrackShell
       defaultValue={trackingId}
-      onTrack={(id) => router.push(`/track-shipment/${encodeURIComponent(id)}`)}
+      onTrack={(id) =>
+        router.push(localePath(locale, `/track-shipment/${encodeURIComponent(id)}`))
+      }
     >
       {loading ? (
         <div className="h-64 animate-pulse rounded-3xl bg-white" />

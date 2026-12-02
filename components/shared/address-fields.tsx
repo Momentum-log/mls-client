@@ -24,6 +24,7 @@ import PhoneInput from "@/components/ui/phone-input";
 import { PlaceDetails } from "@/types/location";
 import { cn } from "@/utils/cn";
 import { FaEnvelope } from "react-icons/fa6";
+import { useSiteLocale } from "@/hooks/use-site-locale";
 
 const PLUS_CODE_REGEX = /^[A-Z0-9]{4,8}\+[A-Z0-9]{2,3}(?:\s|$)/i;
 const isPlusCode = (val?: string) =>
@@ -40,6 +41,8 @@ interface AddressFieldsProps {
 }
 
 const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
+  const { locale } = useSiteLocale();
+  const isPl = locale === "pl";
   const { values, setFieldValue, errors, touched, handleBlur } =
     useFormikContext<AddressFormValues>();
 
@@ -238,7 +241,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
         <>
           <div className="md:col-span-1">
             <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Email Address
+              {isPl ? "Adres e-mail" : "Email Address"}
             </label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
@@ -251,7 +254,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
                   setFieldValue(getFieldName(emailKey), e.target.value)
                 }
                 onBlur={handleBlur}
-                placeholder="Email address"
+                placeholder={isPl ? "Adres e-mail" : "Email address"}
                 className={cn(
                   "pl-11",
                   emailTouched && emailError ? "border-red-500" : "",
@@ -267,7 +270,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
 
           <div className="md:col-span-1">
             <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Phone Number
+              {isPl ? "Numer telefonu" : "Phone Number"}
             </label>
             <PhoneInput
               value={phoneValue || ""}
@@ -289,8 +292,10 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       {/* Quick Address Finder (Autocomplete helper — never clobbers your street line) */}
       <div className="md:col-span-2">
         <label className="block text-sm font-semibold text-gray-700 mb-1">
-          Find Address{" "}
-          <span className="font-normal text-gray-500">(optional search)</span>
+          {isPl ? "Znajdź adres" : "Find Address"}{" "}
+          <span className="font-normal text-gray-500">
+            {isPl ? "(opcjonalne wyszukiwanie)" : "(optional search)"}
+          </span>
         </label>
         <div className="relative">
           <LocationAutocomplete
@@ -298,20 +303,25 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
             onChange={setSearchQuery}
             onPlaceSelect={handlePlaceSelect}
             country={countryValue}
-            placeholder="Search by full address or postal code to auto-fill fields below"
+            placeholder={
+              isPl
+                ? "Wpisz pełny adres lub kod pocztowy, aby uzupełnić pola poniżej"
+                : "Search by full address or postal code to auto-fill fields below"
+            }
           />
         </div>
         <p className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
           <FaMagnifyingGlass className="h-3 w-3 shrink-0" />
-          Suggestions fill country, state, city, and postal code automatically.
-          You can always type or edit your exact street line below.
+          {isPl
+            ? "Podpowiedzi automatycznie uzupełniają kraj, województwo, miasto i kod pocztowy. Zawsze możesz wpisać dokładny adres ulicy poniżej."
+            : "Suggestions fill country, state, city, and postal code automatically. You can always type or edit your exact street line below."}
         </p>
       </div>
 
       {/* Street Address - Plain directly editable input */}
       <div className="md:col-span-2">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          Street Address
+          {isPl ? "Ulica i numer" : "Street Address"}
         </label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
@@ -324,7 +334,11 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
               setFieldValue(getFieldName(streetKey), e.target.value)
             }
             onBlur={handleBlur}
-            placeholder="House/building number and street name"
+            placeholder={
+              isPl
+                ? "Nazwa ulicy oraz numer domu/lokalu"
+                : "House/building number and street name"
+            }
             className={cn(
               "pl-11",
               streetTouched && streetError ? "border-red-500" : "",
@@ -339,13 +353,13 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       {/* Country - Searchable Dropdown */}
       <div className="md:col-span-1">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          Country
+          {isPl ? "Kraj" : "Country"}
         </label>
         <Select
           options={countryOptions}
           value={countryValue || ""}
           onChange={handleCountryChange}
-          placeholder="Country"
+          placeholder={isPl ? "Kraj" : "Country"}
           className={countryTouched && countryError ? "border-red-500" : ""}
           searchable
         />
@@ -359,13 +373,13 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       {/* State/Province - Searchable Dropdown */}
       <div className="md:col-span-1">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          State / Province
+          {isPl ? "Województwo / Region" : "State / Province"}
         </label>
         <Select
           options={stateOptions}
           value={stateValue || ""}
           onChange={handleStateChange}
-          placeholder="State or province"
+          placeholder={isPl ? "Województwo lub region" : "State or province"}
           className={stateTouched && stateError ? "border-red-500" : ""}
           disabled={!countryValue}
           searchable
@@ -381,13 +395,13 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       {/* City - Searchable Dropdown */}
       <div className="md:col-span-1">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          City
+          {isPl ? "Miasto" : "City"}
         </label>
         <Select
           options={cityOptions}
           value={cityValue || ""}
           onChange={handleCityChange}
-          placeholder="City"
+          placeholder={isPl ? "Miasto" : "City"}
           className={cityTouched && cityError ? "border-red-500" : ""}
           disabled={!stateValue}
           searchable
@@ -401,7 +415,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       {/* Postal Code */}
       <div className="md:col-span-1">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          Postal Code
+          {isPl ? "Kod pocztowy" : "Postal Code"}
         </label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
@@ -414,7 +428,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
               setFieldValue(getFieldName(zipKey), e.target.value)
             }
             onBlur={handleBlur}
-            placeholder="Postal code"
+            placeholder={isPl ? "Kod pocztowy" : "Postal code"}
             className={cn(
               "pl-11",
               zipTouched && zipError ? "border-red-500" : "",
@@ -430,11 +444,11 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
             onClick={applyPostalSuggestion}
             className="mt-1.5 text-xs text-brand-blue font-semibold hover:underline text-left"
           >
-            Postal code matches{" "}
+            {isPl ? "Kod pocztowy pasuje do " : "Postal code matches "}
             {[postalMatch.city, postalMatch.stateCode, postalMatch.countryCode]
               .filter(Boolean)
               .join(", ")}{" "}
-            — Apply
+            {isPl ? "— Zastosuj" : "— Apply"}
           </button>
         )}
       </div>

@@ -183,7 +183,7 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
   const track = (event: React.FormEvent): void => {
     event.preventDefault();
     const id = trackingId.trim().toUpperCase();
-    if (id) router.push(`/track-shipment/${encodeURIComponent(id)}`);
+    if (id) router.push(localePath(locale, `/track-shipment/${encodeURIComponent(id)}`));
   };
 
   /** A changed input makes the shown prices stale. */

@@ -51,8 +51,13 @@ export default async function ShipPage({ params }: LocalePageProps) {
           </MarkerHeading>
           <p className="m-0 max-w-[620px] text-lg font-medium leading-7 text-gray-700">{t.intro}</p>
           <div className="flex flex-wrap gap-3">
-            <LinkButton href="/shipping-estimate">{t.ctaQuote}</LinkButton>
-            <LinkButton href="/track-shipment" variant="outline">
+            <LinkButton href={localePath(locale, "/shipping-estimate")}>
+              {t.ctaQuote}
+            </LinkButton>
+            <LinkButton
+              href={localePath(locale, "/track-shipment")}
+              variant="outline"
+            >
               {t.ctaTrack}
             </LinkButton>
           </div>

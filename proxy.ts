@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import {
   isSiteLocale,
+  isUnprefixedMarketingPath,
   LOCALE_COOKIE,
   localeFromAcceptLanguage,
 } from "@/utils/site-locale";
@@ -60,19 +61,38 @@ const getShipmentGuardState = async (
 };
 
 export async function proxy(request: NextRequest) {
-  // The home page lives at /en or /pl: a saved choice wins, then the browser.
-  if (request.nextUrl.pathname === "/") {
+  const { pathname } = request.nextUrl;
+
+  const encodedToken = request.cookies.get("mls_access_token")?.value;
+  const token = decodeCookieToken(encodedToken);
+
+  // If user is authenticated and visits a tracking URL with an ID, redirect to internal shipment details
+  // Matches /track-shipment/ANYTHING or /(en|pl)/track-shipment/ANYTHING (not just /track-shipment).
+  // `?view=public` opts out: the details page sends a signed-in customer here
+  // when the shipment isn't theirs, and redirecting back would loop.
+  const trackShipmentMatch = pathname.match(
+    /^(?:\/(?:en|pl))?\/track-shipment\/(.+)$/,
+  );
+  const wantsPublicView =
+    request.nextUrl.searchParams.get("view") === "public";
+  if (token && trackShipmentMatch && !wantsPublicView) {
+    const trackingId = trackShipmentMatch[1];
+    return NextResponse.redirect(
+      new URL(`/app/shipments/${trackingId}`, request.url),
+    );
+  }
+
+  // Redirect `/` and unprefixed marketing routes to `/{locale}/...` using the
+  // saved `mls_lang` cookie (falling back to Accept-Language).
+  if (pathname === "/" || isUnprefixedMarketingPath(pathname)) {
     const saved = request.cookies.get(LOCALE_COOKIE)?.value;
     const locale = isSiteLocale(saved)
       ? saved
       : localeFromAcceptLanguage(request.headers.get("accept-language"));
     const url = request.nextUrl.clone();
-    url.pathname = `/${locale}`;
+    url.pathname = pathname === "/" ? `/${locale}` : `/${locale}${pathname}`;
     return NextResponse.redirect(url);
   }
-
-  const encodedToken = request.cookies.get("mls_access_token")?.value;
-  const token = decodeCookieToken(encodedToken);
 
   // Define routes that should not be accessible when authenticated
   const authRoutes = ["/login", "/register", "/auth/forgot-password"];
@@ -113,22 +133,6 @@ export async function proxy(request: NextRequest) {
       redirectUrl.searchParams.delete("guard");
       return NextResponse.redirect(redirectUrl);
     }
-  }
-
-  // If user is authenticated and visits a tracking URL with an ID, redirect to internal shipment details
-  // Matches /track-shipment/ANYTHING but not just /track-shipment.
-  // `?view=public` opts out: the details page sends a signed-in customer here
-  // when the shipment isn't theirs, and redirecting back would loop.
-  const trackShipmentMatch = request.nextUrl.pathname.match(
-    /^\/track-shipment\/(.+)$/,
-  );
-  const wantsPublicView =
-    request.nextUrl.searchParams.get("view") === "public";
-  if (token && trackShipmentMatch && !wantsPublicView) {
-    const trackingId = trackShipmentMatch[1];
-    return NextResponse.redirect(
-      new URL(`/app/shipments/${trackingId}`, request.url),
-    );
   }
 
   return NextResponse.next();

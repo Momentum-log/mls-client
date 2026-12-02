@@ -4,9 +4,10 @@ import React, { FC, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/utils/cn";
 import { useCountryStore } from "@/store/country-store";
+import { useAuthStore } from "@/store/auth-store";
 import type { SiteCopy } from "@/components/site/copy";
 import {
-  LOCALE_COOKIE,
+  persistLocalePreference,
   SITE_LOCALES,
   switchLocalePath,
   type SiteLocale,
@@ -37,11 +38,23 @@ const HeaderRegionMenu: FC<HeaderRegionMenuProps> = ({
   const router = useRouter();
   const pathname = usePathname() ?? "/";
   const { currency, setCountry, setCurrency } = useCountryStore();
+  const userId = useAuthStore((s) => s.user?.id ?? null);
 
   const [language, setLanguage] = useState<SiteLocale>(locale);
   const [region, setRegion] = useState<Region>(
     currency === "PLN" ? "pl" : "intl",
   );
+
+  // Applied immediately when a language is clicked, matching region behavior:
+  // persists to the `mls_lang` cookie (and per-user storage when signed in)
+  // and switches the URL live without waiting for "Save preferences".
+  const applyLanguage = (next: SiteLocale): void => {
+    setLanguage(next);
+    persistLocalePreference(next, userId);
+    const search =
+      typeof window !== "undefined" ? window.location.search : "";
+    router.push(`${switchLocalePath(pathname, next)}${search}`);
+  };
 
   // Poland prices in PLN; any other region in EUR, without naming a country.
   // Applied the moment a region is picked, so open price lists switch live.
@@ -53,9 +66,13 @@ const HeaderRegionMenu: FC<HeaderRegionMenuProps> = ({
 
   const save = (): void => {
     applyRegion(region);
-    document.cookie = `${LOCALE_COOKIE}=${language}; path=/; max-age=31536000; samesite=lax`;
+    persistLocalePreference(language, userId);
     onClose();
-    if (language !== locale) router.push(switchLocalePath(pathname, language));
+    if (language !== locale) {
+      const search =
+        typeof window !== "undefined" ? window.location.search : "";
+      router.push(`${switchLocalePath(pathname, language)}${search}`);
+    }
   };
 
   const regions = [
@@ -83,7 +100,7 @@ const HeaderRegionMenu: FC<HeaderRegionMenuProps> = ({
             <button
               key={option}
               type="button"
-              onClick={() => setLanguage(option)}
+              onClick={() => applyLanguage(option)}
               aria-pressed={option === language}
               className={cn(
                 "flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl",
