@@ -884,8 +884,12 @@ export interface CreateShipmentResponse {
   shipmentId: string;
   /** Custom tracking number */
   customTrackingNumber: string;
-  /** Payment checkout URL (same as paymentLink for backward compatibility) */
-  checkoutUrl: string;
+  /** Payment checkout URL (null when settled by 100% discount) */
+  checkoutUrl: string | null;
+  /** True when the shipment was settled immediately (e.g. 100% discount). */
+  paid?: boolean;
+  /** True when a 100% discount code covered the full order total. */
+  paidWithDiscount?: boolean;
   /**
    * Payment gateway used. Returned upper-cased ("STRIPE"), unlike the
    * lower-cased `preferredPaymentOption` sent on the request.

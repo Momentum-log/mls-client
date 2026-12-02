@@ -380,6 +380,70 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
               hasResult={!!quote}
               isLoading={isPending}
               onReviewAddresses={() => reset()}
+              draftContext={
+                pickup && dropoff
+                  ? {
+                      pickup: {
+                        street: pickup.street || "",
+                        city: pickup.city || "",
+                        postalCode: pickup.zip || "",
+                        country: pickup.countryCode || "",
+                        stateOrProvinceCode: pickup.stateCode || "",
+                        phone: phone || "",
+                      },
+                      dropoff: {
+                        street: dropoff.street || "",
+                        city: dropoff.city || "",
+                        postalCode: dropoff.zip || "",
+                        country: dropoff.countryCode || "",
+                        stateOrProvinceCode: dropoff.stateCode || "",
+                      },
+                      packages: [
+                        (() => {
+                          const parseNum = (v: string, fallback: number) => {
+                            const n = Number(v.replace(",", "."));
+                            return Number.isFinite(n) && n > 0 ? n : fallback;
+                          };
+                          const rawWeight =
+                            preset === "custom"
+                              ? parseNum(custom.weight, 1)
+                              : PRESETS.find((p) => p.id === preset)?.weight || 1;
+                          const rawLen =
+                            preset === "custom"
+                              ? parseNum(custom.length, 20)
+                              : PRESETS.find((p) => p.id === preset)?.dims.length || 20;
+                          const rawWid =
+                            preset === "custom"
+                              ? parseNum(custom.width, 15)
+                              : PRESETS.find((p) => p.id === preset)?.dims.width || 15;
+                          const rawHgt =
+                            preset === "custom"
+                              ? parseNum(custom.height, 10)
+                              : PRESETS.find((p) => p.id === preset)?.dims.height || 10;
+                          const weightKg =
+                            preset === "custom" && custom.weightUnit === "LB"
+                              ? Number((rawWeight * KG_PER_LB).toFixed(2))
+                              : rawWeight;
+                          const dimFactor =
+                            preset === "custom" && custom.dimUnit === "IN"
+                              ? 2.54
+                              : 1;
+                          return {
+                            id: "quote-pkg-1",
+                            weight: weightKg,
+                            length: Number((rawLen * dimFactor).toFixed(1)),
+                            width: Number((rawWid * dimFactor).toFixed(1)),
+                            height: Number((rawHgt * dimFactor).toFixed(1)),
+                            description: "",
+                            value: 100,
+                            currency: currency || "PLN",
+                          };
+                        })(),
+                      ],
+                      currency,
+                    }
+                  : undefined
+              }
             />
           )}
         </>

@@ -269,6 +269,7 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
       getOrSetGuestId(),
       countryCode || undefined,
       shipment.customs || undefined,
+      quotedCurrency,
     );
 
     getRates(payload, {
@@ -368,6 +369,7 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
       customs: isInternational ? shipment.customs : undefined,
       userCountryCode: countryCode,
       preferredPaymentOption: paymentMethod,
+      currency: displayPrice(selectedTier, quotedCurrency).currency,
       // These trigger the UPDATE flow
       shipmentId,
       invoiceId,

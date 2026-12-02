@@ -191,12 +191,22 @@ export default function CustomsForm({
 
   const totalPackagesWeight = totalPackageWeight(packages);
 
+  const senderNameParts = (sender?.name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const derivedSenderFirstName = (senderNameParts[0] || "").slice(0, 30);
+  const derivedSenderLastName = (
+    senderNameParts.length > 1
+      ? senderNameParts.slice(1).join(" ")
+      : derivedSenderFirstName
+  ).slice(0, 30);
+
   const formik = useFormik({
     initialValues: {
       firstName: initialValues?.firstName || packages[0]?.description || "Multiple Package Shipment",
       secondaryName:
-        initialValues?.secondaryName ||
-        (sender ? sender.name.split(" ").slice(1).join(" ") : ""),
+        initialValues?.secondaryName?.trim() || derivedSenderLastName,
       // A stored category can become invalid if the account type changed after
       // customs were captured — "31"/"91" are business-only.
       categoryOfItem:
@@ -285,13 +295,17 @@ export default function CustomsForm({
         };
       });
 
+      const resolvedSecondaryName = (
+        values.secondaryName.trim() || derivedSenderFirstName
+      ).slice(0, 30);
+
       const basePayload = {
         customsType,
         currency,
         categoryOfItem: values.categoryOfItem,
         grossWeight: Number(values.grossWeight),
         firstName: values.firstName,
-        secondaryName: values.secondaryName,
+        secondaryName: resolvedSecondaryName,
         customsItem: formattedItems,
       };
 
@@ -404,8 +418,13 @@ export default function CustomsForm({
                   value={formik.values.secondaryName}
                   onChange={formik.handleChange}
                   onBlur={formik.handleBlur}
-                  placeholder="Last name"
+                  placeholder="Sender last name"
                 />
+                <p className="text-[11px] text-gray-500 mt-1">
+                  Required by international carriers (such as DHL) for customs
+                  clearance declarations. If you entered only one name, it is
+                  pre-filled automatically.
+                </p>
                 {formik.touched.secondaryName &&
                   formik.errors.secondaryName && (
                     <span className={errorStyles}>

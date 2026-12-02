@@ -1,13 +1,18 @@
 "use client";
 
 import React, { FC, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CircleAlert, LoaderCircle } from "lucide-react";
 import { cn } from "@/utils/cn";
 import Button from "@/components/ui/button";
 import { formatCurrency } from "@/utils/currency-formatter";
 import type { QuoteNotice, Rate, RouteFootnote as Footnote } from "@/types/shipping";
 import { displayPrice } from "@/utils/price";
+import { useAuthStore } from "@/store/auth-store";
+import {
+  savePendingQuote,
+  type PendingQuoteDraft,
+} from "@/utils/pending-quote";
 import PriceSummary from "./price-summary";
 import RouteFootnote from "./route-footnote";
 import QuoteNotices, { needsQuoteRequest } from "./quote-notices";
@@ -24,6 +29,11 @@ interface QuoteResultsProps {
   hasResult: boolean;
   isLoading: boolean;
   onReviewAddresses: () => void;
+  /** Quote details to persist across signup/login/onboarding. */
+  draftContext?: Omit<
+    PendingQuoteDraft,
+    "selectedServiceType" | "selectedServiceName" | "createdAt"
+  >;
 }
 
 const panelClass = "rounded-3xl border border-gray-200 bg-white p-5 sm:p-6";
@@ -47,8 +57,11 @@ const QuoteResults: FC<QuoteResultsProps> = ({
   hasResult,
   isLoading,
   onReviewAddresses,
+  draftContext,
 }) => {
   const [selected, setSelected] = useState(0);
+  const router = useRouter();
+  const isAuthenticated = useAuthStore((s) => Boolean(s.user));
 
   if (isLoading) {
     return (
@@ -175,12 +188,28 @@ const QuoteResults: FC<QuoteResultsProps> = ({
         <span className="text-[13px] leading-[18px] text-gray-500">
           Booking needs a free account. Prices are held for a limited time, then refreshed.
         </span>
-        <Link
-          href="/register"
-          className="inline-flex h-[52px] items-center justify-center rounded-xl bg-brand-blue px-6 text-base font-bold text-white no-underline hover:bg-brand-blue-dark"
+        <button
+          type="button"
+          onClick={() => {
+            if (draftContext) {
+              savePendingQuote({
+                ...draftContext,
+                currency: displayPrice(chosen, currency).currency,
+                selectedServiceType: chosen.serviceType,
+                selectedServiceName: chosen.serviceName,
+              });
+            }
+            const target = "/app/shipments/new?source=quote";
+            if (isAuthenticated) {
+              router.push(target);
+            } else {
+              router.push(`/register?redirect=${encodeURIComponent(target)}`);
+            }
+          }}
+          className="inline-flex h-[52px] items-center justify-center rounded-xl bg-brand-blue px-6 text-base font-bold text-white no-underline hover:bg-brand-blue-dark cursor-pointer"
         >
           Continue to booking
-        </Link>
+        </button>
       </div>
     </section>
   );

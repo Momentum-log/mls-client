@@ -148,53 +148,102 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
   // W2b: "STAFF" when Momentum staff recorded the payment (bank transfer, cash...).
   const paidByStaff = getString("paidBy") === "STAFF";
 
-  const sellerCompanyName = getString("sellerCompanyName", "MLS Logistics");
-  const sellerStreet = getString("sellerStreet");
-  const sellerBuildingNumber = getString("sellerBuildingNumber");
-  const sellerApartmentNumber = getString("sellerApartmentNumber");
-  const sellerCity = getString("sellerCity");
-  const sellerPostalCode = getString("sellerPostalCode");
-  const sellerNIP = getString("sellerNIP");
+  const rawSeller =
+    rawInvoice.seller && typeof rawInvoice.seller === "object"
+      ? (rawInvoice.seller as Record<string, unknown>)
+      : null;
+  const rawBuyer =
+    rawInvoice.buyer && typeof rawInvoice.buyer === "object"
+      ? (rawInvoice.buyer as Record<string, unknown>)
+      : null;
+  const rawTax =
+    rawInvoice.tax && typeof rawInvoice.tax === "object"
+      ? (rawInvoice.tax as Record<string, unknown>)
+      : null;
+
+  const sellerCompanyName =
+    (typeof rawSeller?.name === "string" && rawSeller.name) ||
+    getString("sellerCompanyName", "Momentum Logistics Services Sp. z o.o.");
+  const sellerStreet =
+    (typeof rawSeller?.street === "string" && rawSeller.street) ||
+    getString("sellerStreet");
+  const sellerBuildingNumber =
+    (typeof rawSeller?.buildingNumber === "string" && rawSeller.buildingNumber) ||
+    getString("sellerBuildingNumber");
+  const sellerApartmentNumber =
+    (typeof rawSeller?.apartmentNumber === "string" && rawSeller.apartmentNumber) ||
+    getString("sellerApartmentNumber");
+  const sellerCity =
+    (typeof rawSeller?.city === "string" && rawSeller.city) ||
+    getString("sellerCity");
+  const sellerPostalCode =
+    (typeof rawSeller?.postalCode === "string" && rawSeller.postalCode) ||
+    getString("sellerPostalCode");
+  const sellerNIP =
+    (typeof rawSeller?.nip === "string" && rawSeller.nip) ||
+    getString("sellerNIP") ||
+    getString("sellerNip");
 
   const currency = getString("currency", "PLN");
   const normalizedCurrency = currency === "EUR" ? "EUR" : "PLN";
 
   const buyerName =
     recipientName ||
+    (typeof rawBuyer?.name === "string" && rawBuyer.name) ||
     getString("buyerName") ||
     getString("customerName") ||
     "Customer";
-  const buyerStreet = recipientAddress?.street || getString("buyerStreet");
-  const buyerCity = recipientAddress?.city || getString("buyerCity");
+  const buyerStreet =
+    recipientAddress?.street ||
+    (typeof rawBuyer?.street === "string" && rawBuyer.street) ||
+    getString("buyerStreet");
+  const buyerCity =
+    recipientAddress?.city ||
+    (typeof rawBuyer?.city === "string" && rawBuyer.city) ||
+    getString("buyerCity");
   const buyerPostalCode =
     recipientAddress?.postalCode ||
     recipientAddress?.zip ||
+    (typeof rawBuyer?.postalCode === "string" && rawBuyer.postalCode) ||
     getString("buyerPostalCode");
   const buyerCountry =
-    recipientAddress?.country || getString("buyerCountryCode");
+    recipientAddress?.country ||
+    (typeof rawBuyer?.countryCode === "string" && rawBuyer.countryCode) ||
+    getString("buyerCountryCode");
 
   const buyerAddress = [buyerStreet, buyerCity, buyerPostalCode, buyerCountry]
     .filter(Boolean)
     .join(", ");
 
   const totalNetAmount =
+    getNumberish(rawInvoice.totalNet) ||
     getNumberish(rawInvoice.totalNetAmount) ||
     getNumberish(rawInvoice.basePrice) ||
     getNumberish(rawBreakdown?.basePrice) ||
     getNumberish(rawBreakdown?.base);
 
   const totalVATAmount =
+    getNumberish(rawInvoice.totalVat) ||
     getNumberish(rawInvoice.totalVATAmount) ||
     getNumberish(rawInvoice.taxAmount) ||
     getNumberish(rawBreakdown?.taxAmount) ||
     getNumberish(rawBreakdown?.tax);
 
   const totalGrossAmount =
+    getNumberish(rawInvoice.totalGross) ||
     getNumberish(rawInvoice.totalGrossAmount) ||
     getNumberish(rawInvoice.totalAmount) ||
     getNumberish(rawBreakdown?.totalAmount) ||
     getNumberish(rawBreakdown?.total) ||
     totalNetAmount + totalVATAmount;
+
+  const discountCode = getString("discountCode") || null;
+  const discountAmount = getNumberish(rawInvoice.discountAmount);
+  const originalTotal = getNumberish(rawInvoice.originalTotal);
+  const vatRemark =
+    (typeof rawTax?.noteEn === "string" && rawTax.noteEn) ||
+    (typeof rawTax?.notePl === "string" && rawTax.notePl) ||
+    null;
   const lineItems = Array.isArray(rawInvoice.lineItems)
     ? (rawInvoice.lineItems as InvoiceLineItem[])
     : [];
@@ -411,11 +460,19 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
               {/* Mobile: stacked */}
               <div className="col-span-5">
                 <p className="font-bold text-gray-900 text-sm">
-                  {toDisplayCarrierName(item.serviceName) || "MLS Logistics"}
+                  {toDisplayCarrierName(item.serviceName) || "Momentum Logistics"}
                 </p>
-                <p className="text-xs text-gray-500 font-medium mt-0.5">
-                  {serviceDescription || toDisplayCarrierName(item.serviceName)}
-                </p>
+                {serviceDescription &&
+                  serviceDescription !== item.serviceName && (
+                    <p className="text-xs text-gray-500 font-medium mt-0.5">
+                      {serviceDescription}
+                    </p>
+                  )}
+                {vatRemark && index === 0 && (
+                  <p className="text-xs text-gray-500 italic mt-1">
+                    VAT Remark: {vatRemark}
+                  </p>
+                )}
                 <p className="text-[10px] text-gray-400 font-medium md:hidden">
                   {itemQuantity || item.quantity} ×{" "}
                   {formatCurrency(item.unitNetPrice, normalizedCurrency)} • VAT{" "}
@@ -441,6 +498,28 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
         {/* Totals */}
         <div className="px-6 py-5 w-full bg-gray-50/50">
           <div className="w-full space-y-2">
+            {discountCode && discountAmount > 0 && (
+              <>
+                {originalTotal > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600 font-semibold">
+                      Original Price
+                    </span>
+                    <span className="text-gray-500 font-mono line-through">
+                      {formatCurrency(originalTotal, normalizedCurrency)}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm">
+                  <span className="text-emerald-700 font-semibold">
+                    Discount ({discountCode})
+                  </span>
+                  <span className="text-emerald-700 font-mono font-semibold">
+                    -{formatCurrency(discountAmount, normalizedCurrency)}
+                  </span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between text-sm">
               <span className="text-gray-600 font-semibold">Net Amount</span>
               <span className="text-gray-800 font-mono font-semibold">

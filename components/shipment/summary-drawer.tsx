@@ -24,6 +24,11 @@ import {
   toHandoverPayload,
 } from "@/utils/handover";
 import Button from "@/components/ui/button";
+import {
+  validateDiscountCode,
+  type ValidatedDiscountResponse,
+} from "@/api/discounts";
+import { extractApiError } from "@/utils/error-handler";
 import { displayPrice } from "@/utils/price";
 import PriceSummary from "@/components/shipping/price-summary";
 import RouteFootnote from "@/components/shipping/route-footnote";
@@ -43,6 +48,7 @@ interface SummaryDrawerProps {
   onFinalize: (
     paymentMethod: "stripe" | "payu",
     handover: HandoverPreference,
+    discountCode?: string,
   ) => void;
   isLoading?: boolean;
 }
@@ -77,18 +83,68 @@ export default function SummaryDrawer({
   const [showHandoverProblem, setShowHandoverProblem] = React.useState(false);
   const problem = handoverProblem(handover);
 
-  // A different service may hand over differently: ask again for each one.
+  // Discount code state
+  const [discountInput, setDiscountInput] = React.useState("");
+  const [appliedDiscount, setAppliedDiscount] =
+    React.useState<ValidatedDiscountResponse | null>(null);
+  const [discountError, setDiscountError] = React.useState<string | null>(null);
+  const [isValidatingDiscount, setIsValidatingDiscount] = React.useState(false);
+
+  // A different service or currency invalidates any previewed discount.
   React.useEffect(() => {
     setHandover(defaultHandover());
     setShowHandoverProblem(false);
-  }, [tier?.routingRef]);
+    setDiscountInput("");
+    setAppliedDiscount(null);
+    setDiscountError(null);
+  }, [tier?.routingRef, price?.currency]);
+
+  // Clear discount UI state whenever the drawer closes.
+  React.useEffect(() => {
+    if (!isOpen) {
+      setDiscountInput("");
+      setAppliedDiscount(null);
+      setDiscountError(null);
+    }
+  }, [isOpen]);
+
+  const handleApplyDiscount = async () => {
+    if (!price || !discountInput.trim()) return;
+    setIsValidatingDiscount(true);
+    setDiscountError(null);
+    try {
+      const res = await validateDiscountCode({
+        code: discountInput.trim(),
+        orderGross: price.total,
+        currency: price.currency === "EUR" ? "EUR" : "PLN",
+        vatRatePercent: price.ratePercent ?? 0,
+      });
+      setAppliedDiscount(res);
+    } catch (err) {
+      setAppliedDiscount(null);
+      setDiscountError(
+        extractApiError(err).message || "Invalid or expired discount code.",
+      );
+    } finally {
+      setIsValidatingDiscount(false);
+    }
+  };
+
+  const finalPayableTotal = appliedDiscount
+    ? appliedDiscount.breakdown.finalGross
+    : (price?.total ?? 0);
+  const isFreeWithDiscount = Boolean(appliedDiscount && finalPayableTotal <= 0);
 
   const handlePay = () => {
     if (problem) {
       setShowHandoverProblem(true);
       return;
     }
-    onFinalize(paymentMethod, toHandoverPayload(handover));
+    onFinalize(
+      paymentMethod,
+      toHandoverPayload(handover),
+      appliedDiscount?.code,
+    );
   };
 
   React.useEffect(() => {
@@ -298,7 +354,92 @@ export default function SummaryDrawer({
                 />
               </div>
 
-              {/* Payment Method Selector */}
+              {/* Discount Code */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-black uppercase tracking-widest text-gray-500">
+                  Discount Code
+                </h4>
+                <div className="bg-white border border-gray-100 rounded-2xl p-4 shadow-sm space-y-2.5">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={discountInput}
+                      onChange={(e) => {
+                        setDiscountInput(e.target.value.toUpperCase());
+                        setDiscountError(null);
+                      }}
+                      placeholder="Enter promo or discount code"
+                      disabled={Boolean(appliedDiscount) || isValidatingDiscount}
+                      className="flex-1 h-10 rounded-xl border border-gray-200 px-3 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-blue disabled:bg-gray-50"
+                    />
+                    {appliedDiscount ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setAppliedDiscount(null);
+                          setDiscountInput("");
+                          setDiscountError(null);
+                        }}
+                      >
+                        Remove
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleApplyDiscount}
+                        isLoading={isValidatingDiscount}
+                        disabled={!discountInput.trim() || isValidatingDiscount}
+                      >
+                        Apply
+                      </Button>
+                    )}
+                  </div>
+                  {discountError && (
+                    <p className="text-xs font-semibold text-red-600 m-0">
+                      {discountError}
+                    </p>
+                  )}
+                  {appliedDiscount && price && (
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs space-y-1">
+                      <div className="flex justify-between text-gray-600">
+                        <span>Original price</span>
+                        <span className="font-mono line-through">
+                          {formatCurrency(
+                            appliedDiscount.breakdown.originalGross,
+                            price.currency,
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex justify-between font-bold text-emerald-700">
+                        <span>
+                          Discount ({appliedDiscount.code})
+                          {!appliedDiscount.includesVat ? " · subtotal only" : ""}
+                        </span>
+                        <span className="font-mono">
+                          -
+                          {formatCurrency(
+                            appliedDiscount.breakdown.discountAmount,
+                            price.currency,
+                          )}
+                        </span>
+                      </div>
+                      <div className="flex justify-between font-black text-gray-900 pt-1 border-t border-emerald-200">
+                        <span>New total</span>
+                        <span className="font-mono">
+                          {formatCurrency(finalPayableTotal, price.currency)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Payment Method Selector (hidden when 100% discount covers full total) */}
+              {!isFreeWithDiscount && (
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
                   <FiCreditCard className="text-brand-blue" />
@@ -379,6 +520,7 @@ export default function SummaryDrawer({
                   </label>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Footer */}
@@ -391,7 +533,10 @@ export default function SummaryDrawer({
                 isLoading={isLoading}
                 disabled={isLoading}
               >
-                Create Shipment <FiCheck className="ml-2" />
+                {isFreeWithDiscount
+                  ? "Complete Shipment (Paid with Discount)"
+                  : "Create Shipment"}{" "}
+                <FiCheck className="ml-2" />
               </Button>
               <p className="text-[10px] text-center text-gray-400 font-bold uppercase tracking-widest mt-4">
                 By clicking create, you agree to our terms of service.

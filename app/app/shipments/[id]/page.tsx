@@ -528,6 +528,35 @@ export default function ShipmentDetailsPage() {
                   </span>
                 </button>
               )}
+              {(shipment as { discountCode?: string | null; discountAmount?: number; originalTotal?: number | null }).discountCode &&
+                ((shipment as { discountAmount?: number }).discountAmount ?? 0) > 0 && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs space-y-1">
+                    <div className="flex items-center justify-between font-bold text-emerald-800">
+                      <span>
+                        Discount applied (
+                        {(shipment as { discountCode?: string }).discountCode})
+                      </span>
+                      <span className="font-mono">
+                        -
+                        {formatMoney(
+                          (shipment as { discountAmount?: number }).discountAmount ?? 0,
+                          shipment.currency || "PLN",
+                        )}
+                      </span>
+                    </div>
+                    {(shipment as { originalTotal?: number | null }).originalTotal != null && (
+                      <div className="flex items-center justify-between text-emerald-700">
+                        <span>Original price</span>
+                        <span className="font-mono line-through">
+                          {formatMoney(
+                            (shipment as { originalTotal?: number | null }).originalTotal ?? 0,
+                            shipment.currency || "PLN",
+                          )}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
             </section>
           )}
 

@@ -227,6 +227,8 @@ function ShippingEstimateContent() {
         formattedPackages,
         getOrSetGuestId(),
         userCountryCode || undefined,
+        undefined,
+        currency,
       );
 
       estimateMutation(payload, {
@@ -542,6 +544,58 @@ function ShippingEstimateContent() {
                         .getElementById("pickup-details")
                         ?.scrollIntoView({ behavior: "smooth" })
                     }
+                    draftContext={{
+                      pickup: {
+                        street: formik.values.pickup.street || "",
+                        city: formik.values.pickup.city || "",
+                        postalCode: formik.values.pickup.postalCode || "",
+                        country: formik.values.pickup.countryCode || "",
+                        stateOrProvinceCode:
+                          formik.values.pickup.stateOrProvinceCode || "",
+                        phone: formik.values.pickup.phoneNumber || "",
+                      },
+                      dropoff: {
+                        street: formik.values.dropoff.street || "",
+                        city: formik.values.dropoff.city || "",
+                        postalCode: formik.values.dropoff.postalCode || "",
+                        country: formik.values.dropoff.countryCode || "",
+                        stateOrProvinceCode:
+                          formik.values.dropoff.stateOrProvinceCode || "",
+                      },
+                      packages: formik.values.packages.map((pkg, idx) => {
+                        const weightFactor =
+                          formik.values.globalWeightUnit === "LB"
+                            ? 0.45359237
+                            : 1;
+                        const dimFactor =
+                          formik.values.globalDimUnit === "IN" ? 2.54 : 1;
+                        return {
+                          id: pkg.id || `quote-pkg-${idx + 1}`,
+                          weight: Number(
+                            ((Number(pkg.weight) || 1) * weightFactor).toFixed(2),
+                          ),
+                          length: Number(
+                            (
+                              (Number(pkg.dimensions.length) || 20) * dimFactor
+                            ).toFixed(1),
+                          ),
+                          width: Number(
+                            (
+                              (Number(pkg.dimensions.width) || 15) * dimFactor
+                            ).toFixed(1),
+                          ),
+                          height: Number(
+                            (
+                              (Number(pkg.dimensions.height) || 10) * dimFactor
+                            ).toFixed(1),
+                          ),
+                          description: "",
+                          value: 100,
+                          currency: currency || "PLN",
+                        };
+                      }),
+                      currency,
+                    }}
                   />
                 </div>
               </div>
