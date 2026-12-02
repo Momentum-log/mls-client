@@ -5,6 +5,13 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-02 - Full marketing-site Polish localization & instant language switcher
+
+- **Fixed**: language selector in `HeaderRegionMenu` (`components/layout/header-region-menu.tsx`) now persists `mls_lang` cookie (and per-user preference in `localStorage` when signed in) and switches locale immediately on click, matching region/currency behavior without requiring a separate click on Save preferences.
+- **Added**: full Polish (`pl`) translations and `/[lang]/...` localized routes for all remaining marketing pages: `/[lang]/refund-policy`, `/[lang]/terms`, `/[lang]/privacy`, `/[lang]/cookies`, `/[lang]/shipping-estimate` (including `QuoteResults` and `QuoteHowItWorks`), and `/[lang]/track-shipment` (+ `[id]` and `TrackShell`).
+- **Changed**: `proxy.ts` now redirects `/` and unprefixed marketing routes to `/{locale}/...` using the saved `mls_lang` cookie; `LocaleAutoDetect` syncs per-user language preference on login; header, footer, and marketing CTAs stay within `/{locale}/...` so reloads and page transitions never drop back to English.
+- Verification: `bunx tsc --noEmit` and `bun run lint` pass.
+
 ## [Unreleased] - 2026-12-02 - Refund policy, gateway availability, duplicate & invoice renewal fixes
 
 **Requires:** `mls-server` public gateway availability endpoint (`GET /api/payments/gateways`) and invoice renewal/duplicate booking fixes.

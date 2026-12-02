@@ -28,6 +28,8 @@ import { transformShippingData, getEstimatePayload } from "./utils";
 import { getOrSetGuestId } from "@/utils/auth-helper";
 import { useAuthStore } from "@/store/auth-store";
 import { useCountryStore } from "@/store/country-store";
+import { useSiteLocale } from "@/hooks/use-site-locale";
+import { localePath } from "@/utils/site-locale";
 
 import { useSearchParams, useRouter } from "next/navigation";
 import HeavyShipmentModal from "@/components/ui/heavy-shipment-modal";
@@ -41,6 +43,7 @@ const PACKAGE_PRESETS = [
   {
     id: "envelope",
     name: "Envelope",
+    namePl: "Koperta",
     icon: Mail,
     dims: { length: 35, width: 25, height: 2 },
     weight: 0.5,
@@ -48,6 +51,7 @@ const PACKAGE_PRESETS = [
   {
     id: "book-box",
     name: "Book Box",
+    namePl: "Mała paczka",
     icon: BookOpen,
     dims: { length: 30, width: 20, height: 15 },
     weight: 2,
@@ -55,6 +59,7 @@ const PACKAGE_PRESETS = [
   {
     id: "laptop-box",
     name: "Laptop Box",
+    namePl: "Paczka na laptopa",
     icon: Laptop,
     dims: { length: 45, width: 35, height: 10 },
     weight: 3,
@@ -62,6 +67,7 @@ const PACKAGE_PRESETS = [
   {
     id: "luggage",
     name: "Luggage",
+    namePl: "Walizka",
     icon: Luggage,
     dims: { length: 70, width: 50, height: 30 },
     weight: 20,
@@ -69,6 +75,7 @@ const PACKAGE_PRESETS = [
   {
     id: "custom",
     name: "Custom",
+    namePl: "Własne",
     icon: Package,
     dims: { length: 0, width: 0, height: 0 },
     weight: 0,
@@ -118,6 +125,8 @@ function ShippingEstimateContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { addToast } = useToast();
+  const { locale } = useSiteLocale();
+  const isPl = locale === "pl";
   const { countryCode: userCountryCode, currency } = useCountryStore();
   const { user } = useAuthStore();
   const [isHeavyShipmentModalOpen, setIsHeavyShipmentModalOpen] =
@@ -292,22 +301,23 @@ function ShippingEstimateContent() {
       <SiteContainer className="flex flex-col gap-8 pb-24 pt-10">
           <div className="flex flex-col gap-2.5">
             <nav aria-label="Breadcrumb" className="text-sm font-medium text-gray-500">
-              <Link href="/" className="text-brand-blue no-underline">
-                Home
+              <Link href={localePath(locale)} className="text-brand-blue no-underline">
+                {isPl ? "Strona główna" : "Home"}
               </Link>{" "}
-              / Instant quote
+              / {isPl ? "Natychmiastowa wycena" : "Instant quote"}
             </nav>
             <MarkerHeading
-              marker="shipping"
-              after="options"
+              marker={isPl ? "wysyłki" : "shipping"}
+              after={isPl ? "" : "options"}
               brush={2}
               className="m-0 text-[38px] font-medium leading-[42px] text-gray-900 md:text-5xl md:leading-[52px]"
             >
-              Your
+              {isPl ? "Twoje opcje" : "Your"}
             </MarkerHeading>
             <p className="m-0 max-w-[680px] text-lg font-medium leading-7 text-gray-600">
-              Pick the balance of price and speed that suits you. We choose the
-              courier; you pay one price to Momentum.
+              {isPl
+                ? "Wybierz najlepszy stosunek ceny do czasu doręczenia. My dobieramy kuriera, Ty płacisz jedną cenę w Momentum."
+                : "Pick the balance of price and speed that suits you. We choose the courier; you pay one price to Momentum."}
             </p>
           </div>
 
@@ -325,7 +335,7 @@ function ShippingEstimateContent() {
                       </div>
 
                       <h2 className="font-bold text-xl text-gray-900">
-                        Pick-up Details
+                        {isPl ? "Dane odbioru" : "Pick-up Details"}
                       </h2>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -339,7 +349,7 @@ function ShippingEstimateContent() {
                         <FaLocationDot className="w-5 h-5" />
                       </div>
                       <h2 className="font-bold text-xl text-gray-900">
-                        Drop-off Details
+                        {isPl ? "Dane doręczenia" : "Drop-off Details"}
                       </h2>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -355,7 +365,7 @@ function ShippingEstimateContent() {
                           <FaBoxOpen className="w-5 h-5" />
                         </div>
                         <h2 className="font-bold text-xl text-gray-900">
-                          Package Details
+                          {isPl ? "Szczegóły paczki" : "Package Details"}
                         </h2>
                       </div>
                       <div className="flex gap-2 p-1 bg-gray-50 border border-gray-200 rounded-xl">
@@ -371,7 +381,7 @@ function ShippingEstimateContent() {
                               : "text-gray-500 hover:text-gray-900"
                           }`}
                         >
-                          Metric (KG/CM)
+                          {isPl ? "Metryczne (KG/CM)" : "Metric (KG/CM)"}
                         </button>
                         <button
                           type="button"
@@ -385,7 +395,7 @@ function ShippingEstimateContent() {
                               : "text-gray-500 hover:text-gray-900"
                           }`}
                         >
-                          Imperial (LB/IN)
+                          {isPl ? "Imperialne (LB/IN)" : "Imperial (LB/IN)"}
                         </button>
                       </div>
                     </div>
@@ -398,7 +408,7 @@ function ShippingEstimateContent() {
                             <div key={pkg.id || index} className="p-5 border border-gray-200 rounded-2xl relative bg-gray-50/50 space-y-4">
                               <div className="flex justify-between items-center">
                                 <span className="text-[10px] uppercase tracking-widest font-black text-gray-400">
-                                  Package #{index + 1}
+                                  {isPl ? `Paczka #${index + 1}` : `Package #${index + 1}`}
                                 </span>
                                 {formik.values.packages.length > 1 && (
                                   <button
@@ -413,7 +423,7 @@ function ShippingEstimateContent() {
 
                               <div>
                                 <label className="block text-xs font-bold text-gray-700 mb-2">
-                                  Package Type
+                                  {isPl ? "Rodzaj paczki" : "Package Type"}
                                 </label>
                                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
                                   {PACKAGE_PRESETS.map((preset) => (
@@ -435,7 +445,7 @@ function ShippingEstimateContent() {
                                     >
                                       <preset.icon className="mb-1 h-6 w-6" aria-hidden="true" />
                                       <span className="text-xs font-medium">
-                                        {preset.name}
+                                        {isPl ? preset.namePl : preset.name}
                                       </span>
                                     </button>
                                   ))}
@@ -445,7 +455,9 @@ function ShippingEstimateContent() {
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-2">
                                   <label className="block text-xs font-bold text-gray-700">
-                                    Dimensions ({formik.values.globalDimUnit})
+                                    {isPl
+                                      ? `Wymiary (${formik.values.globalDimUnit})`
+                                      : `Dimensions (${formik.values.globalDimUnit})`}
                                   </label>
                                   <div className="grid grid-cols-3 gap-3">
                                     <input
@@ -453,7 +465,7 @@ function ShippingEstimateContent() {
                                       name={`packages.${index}.dimensions.length`}
                                       value={pkg.dimensions.length}
                                       onChange={formik.handleChange}
-                                      placeholder="Length"
+                                      placeholder={isPl ? "Długość" : "Length"}
                                       className="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:border-brand-blue outline-none text-center bg-white"
                                       disabled={pkg.selectedPreset !== "custom"}
                                     />
@@ -462,7 +474,7 @@ function ShippingEstimateContent() {
                                       name={`packages.${index}.dimensions.width`}
                                       value={pkg.dimensions.width}
                                       onChange={formik.handleChange}
-                                      placeholder="Width"
+                                      placeholder={isPl ? "Szerokość" : "Width"}
                                       className="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:border-brand-blue outline-none text-center bg-white"
                                       disabled={pkg.selectedPreset !== "custom"}
                                     />
@@ -471,7 +483,7 @@ function ShippingEstimateContent() {
                                       name={`packages.${index}.dimensions.height`}
                                       value={pkg.dimensions.height}
                                       onChange={formik.handleChange}
-                                      placeholder="Height"
+                                      placeholder={isPl ? "Wysokość" : "Height"}
                                       className="w-full px-3 py-2.5 rounded-lg border border-gray-200 focus:border-brand-blue outline-none text-center bg-white"
                                       disabled={pkg.selectedPreset !== "custom"}
                                     />
@@ -480,7 +492,9 @@ function ShippingEstimateContent() {
 
                                 <div className="space-y-2">
                                   <label className="block text-xs font-bold text-gray-700">
-                                    Weight ({formik.values.globalWeightUnit})
+                                    {isPl
+                                      ? `Waga (${formik.values.globalWeightUnit})`
+                                      : `Weight (${formik.values.globalWeightUnit})`}
                                   </label>
                                   <input
                                     type="number"
@@ -508,7 +522,7 @@ function ShippingEstimateContent() {
                             }
                             className="w-full h-12 border-dashed border-2 border-brand-blue/30 text-brand-blue font-bold hover:bg-brand-blue/5 rounded-xl flex items-center justify-center gap-2 bg-white"
                           >
-                            <FiPlus /> Add Another Package
+                            <FiPlus /> {isPl ? "Dodaj kolejną paczkę" : "Add Another Package"}
                           </Button>
                         </div>
                       )}
@@ -520,7 +534,13 @@ function ShippingEstimateContent() {
                     disabled={formik.isSubmitting || isEstimating}
                     type="submit"
                   >
-                    {isEstimating ? "Calculating..." : "Get My Quote"}
+                    {isEstimating
+                      ? isPl
+                        ? "Obliczanie..."
+                        : "Calculating..."
+                      : isPl
+                        ? "Oblicz wycenę"
+                        : "Get My Quote"}
                   </Button>
                 </form>
               </div>
