@@ -76,8 +76,11 @@ export const InvoiceDrawer: React.FC<InvoiceDrawerProps> = ({
    * Navigates to the dedicated invoice page
    */
   const handleViewFullInvoice = () => {
+    const targetId = invoice.id ?? invoice.invoiceId;
     onClose();
-    router.push(`/app/invoices/${invoice.invoiceId}`);
+    if (targetId) {
+      router.push(`/app/invoices/${targetId}`);
+    }
   };
 
   return (

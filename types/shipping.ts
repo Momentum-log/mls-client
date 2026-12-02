@@ -656,6 +656,8 @@ export interface CreateShipmentPayload {
   billingAddress?: BillingAddress;
   /** How the parcel leaves the sender, chosen before paying. */
   handover?: HandoverPreference;
+  /** Optional promotional or test discount code. */
+  discountCode?: string;
 }
 
 /**

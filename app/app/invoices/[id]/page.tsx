@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowLeft,
@@ -12,7 +13,6 @@ import {
 import { InvoicesSidebar } from "@/components/invoice/InvoicesSidebar";
 import { InvoiceReceiptView } from "@/components/invoice/InvoiceReceiptView";
 import { UpdateShipmentModal } from "@/components/invoice/UpdateShipmentModal";
-import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { useGetInvoice } from "@/hooks/invoices/use-invoices-api";
 import { useAuthStore } from "@/store/auth-store";
@@ -25,7 +25,7 @@ import { useAuthStore } from "@/store/auth-store";
 export default function InvoiceDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { addToast } = useToast();
+  const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const invoiceId = params?.id as string;
 
@@ -58,11 +58,8 @@ export default function InvoiceDetailPage() {
   const isInvoiceExpired = invoice?.isExpired ?? false;
 
   const handleUpdateSuccess = () => {
-    addToast({
-      title: "Shipment Updated",
-      message: "Your shipment details have been updated successfully.",
-      type: "success",
-    });
+    queryClient.invalidateQueries({ queryKey: ["get-invoice", invoiceId] });
+    queryClient.invalidateQueries({ queryKey: ["get-invoices"] });
   };
 
   return (
@@ -149,6 +146,7 @@ export default function InvoiceDetailPage() {
                 recipientAddress={user?.address ?? null}
                 itemQuantity={itemQuantity}
                 serviceDescription={serviceDescription}
+                onUpdateShipment={() => setShowUpdateModal(true)}
                 hideTopBanner
               />
 

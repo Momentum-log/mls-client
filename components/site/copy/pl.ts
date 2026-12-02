@@ -122,6 +122,7 @@ const pl: SiteCopy = {
     copyright: "Momentum Logistics Services Sp. z o.o.",
     legalIds: "KRS 0001197173 · NIP 7272893300 · REGON 542847107",
     terms: "Regulamin",
+    refundPolicy: "Anulacje, zwroty i reklamacje",
     privacy: "Polityka prywatności",
     cookies: "Polityka cookies",
   },
@@ -483,6 +484,14 @@ const pl: SiteCopy = {
       {
         q: "Jak paczka trafia do kuriera?",
         a: "Zależnie od trasy: zamów odbiór przez kuriera w terminie oferowanym przez przewoźnika, zostaw paczkę w pobliskim punkcie lub wydrukuj etykietę i nadaj ją.",
+      },
+      {
+        q: "Czy mogę anulować zamówienie i otrzymać zwrot?",
+        a: "Tak. Jeśli otrzymamy prośbę o anulację przed planowanym odbiorem (lub rozpoczęciem okna odbioru), a paczka nie została przekazana przewoźnikowi, zwrócimy pełną kwotę w ciągu 14 dni kalendarzowych tą samą metodą płatności. Szczegóły znajdziesz w Polityce anulacji, zwrotów i reklamacji.",
+      },
+      {
+        q: "Jak zgłosić uszkodzoną, zagubioną lub opóźnioną przesyłkę?",
+        a: "Skontaktuj się bezpośrednio z Momentum e-mailem (info@momentumlogservices.com), telefonicznie (+48 579 306 288) lub pocztą, podając numer rezerwacji i śledzenia. Nie musisz wcześniej kontaktować się z przewoźnikiem — koordynujemy postępowanie i odpowiadamy w ustawowych terminach.",
       },
     ],
   },

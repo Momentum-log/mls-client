@@ -123,6 +123,7 @@ const en = {
     copyright: "Momentum Logistics Services Sp. z o.o.",
     legalIds: "KRS 0001197173 · NIP 7272893300 · REGON 542847107",
     terms: "Terms and Conditions",
+    refundPolicy: "Cancellations & Refunds",
     privacy: "Privacy Policy",
     cookies: "Cookie Policy",
   },
@@ -477,6 +478,14 @@ const en = {
       {
         q: "How does my parcel get to the courier?",
         a: "Depending on the route: book a courier pickup on a date the carrier offers, drop it at a nearby point, or print your label and hand it over.",
+      },
+      {
+        q: "Can I cancel a booking and get a refund?",
+        a: "Yes. If Momentum receives your cancellation request before the scheduled pickup time (or pickup window begins) and the parcel has not been handed to the carrier, you receive a full refund within 14 calendar days to your original payment method. See our Cancellations, Refunds & Complaints Policy for full details.",
+      },
+      {
+        q: "How do I report a damaged, missing or delayed shipment?",
+        a: "Contact Momentum directly by email (info@momentumlogservices.com), phone (+48 579 306 288) or post with your booking reference and tracking number. You do not need to contact the partner carrier first — we coordinate the investigation and respond within applicable statutory deadlines.",
       },
     ],
   },

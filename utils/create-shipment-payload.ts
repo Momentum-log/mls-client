@@ -64,6 +64,8 @@ export interface BuildCreateShipmentPayloadArgs {
   invoiceId?: string;
   /** Pickup or drop-off, chosen on the review step before paying. */
   handover?: HandoverPreference;
+  /** Optional promotional or test discount code. */
+  discountCode?: string;
 }
 
 /**
@@ -84,6 +86,7 @@ export const buildCreateShipmentPayload = ({
   shipmentId,
   invoiceId,
   handover,
+  discountCode,
 }: BuildCreateShipmentPayloadArgs): ShipmentMutationPayload => ({
   estimateId,
   routingRef,
@@ -97,4 +100,5 @@ export const buildCreateShipmentPayload = ({
   shipmentId,
   invoiceId,
   handover,
+  ...(discountCode ? { discountCode } : {}),
 });

@@ -5,6 +5,17 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-02 - Refund policy, gateway availability, duplicate & invoice renewal fixes
+
+**Requires:** `mls-server` public gateway availability endpoint (`GET /api/payments/gateways`) and invoice renewal/duplicate booking fixes.
+
+- **Added**: full 12-section **Cancellations, Refunds and Complaints Policy** page at `/refund-policy` (`app/(marketing)/refund-policy/page.tsx`), linked from the footer legal bar (EN/PL), `/terms` §4 (replacing conflicting placeholder text), checkout summary drawer (`SummaryDrawer`), shipment cancellation card (`ShipmentCancellation`), and About FAQ (EN/PL).
+- **Added**: `getPaymentGateways` (`api/payments/index.ts`) and `usePaymentGateways` (`hooks/payments/use-payment-gateways.ts`) so `SummaryDrawer`, `UpdateShipmentModal`, and `MlsCollectionPanel` only display active payment gateways and auto-select an available option.
+- **Fixed**: shipment update & invoice drawer ID mismatch (`rawData.invoice.id ?? rawData.invoice.invoiceId`) in `app/app/shipments/[id]/page.tsx` and `components/invoice/InvoiceDrawer.tsx`, preventing shipment updates from falling into CREATE mode and creating duplicate shipments/invoices.
+- **Fixed**: synchronous double-submit & redirect-window lock (`submittedRef` + `isRedirecting`) in `app/app/shipments/new/page.tsx` and `components/invoice/UpdateShipmentModal.tsx`.
+- **Fixed**: cache invalidation (`["get-invoice", invoiceId]`, `["get-invoices"]`) and `onUpdateShipment` wiring in `app/app/invoices/[id]/page.tsx`.
+- Verification: `bunx tsc --noEmit` and `bun run lint` pass (0 errors, 0 warnings).
+
 ## [1.60.2] - 2026-12-01 - Manual label download and tracking fixes
 
 **Requires:** `mls-server` authenticated label download endpoint (`GET /api/shipments/:id/label`).

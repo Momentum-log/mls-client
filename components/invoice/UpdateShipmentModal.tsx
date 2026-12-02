@@ -11,7 +11,7 @@
 
 "use client";
 
-import React, { useCallback, useEffect, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { FiX, FiCreditCard, FiCheck } from "react-icons/fi";
 import { CreateShipmentResponse, Invoice } from "@/types/invoice";
@@ -28,6 +28,10 @@ import {
 import RouteFootnote from "@/components/shipping/route-footnote";
 import TierSelection from "@/components/shipment/tier-selection";
 import useUserCountryCode from "@/hooks/use-user-country-code";
+import {
+  pickDefaultGateway,
+  usePaymentGateways,
+} from "@/hooks/payments/use-payment-gateways";
 import {
   useGetShippingEstimate,
   useCreateShipment,
@@ -165,6 +169,7 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
   );
 
   const isPolishUser = countryCode === "PL";
+  const { stripeAvailable, payuAvailable } = usePaymentGateways();
   // PayU settles in PLN only, so a EUR quote must not offer it. The
   // new-shipment drawer already enforces this; without it here the same
   // shipment could be re-submitted through a gateway that cannot take it.
@@ -173,6 +178,25 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
     Object.values(estimate?.tiers ?? {})[0]?.currency ?? "EUR";
   const isEUR =
     !!selectedTier && displayPrice(selectedTier, quotedCurrency).currency === "EUR";
+  const canUseStripe = stripeAvailable;
+  const canUsePayu = payuAvailable && !isEUR;
+  const noPaymentGatewayAvailable = !canUseStripe && !canUsePayu;
+  const submittedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      submittedRef.current = false;
+      return;
+    }
+    setPaymentMethod(
+      pickDefaultGateway({
+        isPolishUser,
+        isEUR,
+        stripeAvailable,
+        payuAvailable,
+      }),
+    );
+  }, [isOpen, isPolishUser, isEUR, stripeAvailable, payuAvailable]);
 
   // Rate estimation
   const { mutate: getRates, isPending: isCalculatingRates } =
@@ -269,6 +293,7 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
       getOrSetGuestId(),
       countryCode || undefined,
       shipment.customs || undefined,
+      quotedCurrency,
     );
 
     getRates(payload, {
@@ -303,20 +328,15 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
       ) ?? tier;
 
     setSelectedTier(rawTier);
-
-    if (
-      displayPrice(rawTier, quotedCurrency).currency === "EUR" &&
-      paymentMethod === "payu"
-    ) {
-      setPaymentMethod("stripe");
-    }
   };
 
   /**
    * Submits the update payload with the new tier + existing IDs
    */
   const handleConfirmUpdate = () => {
+    if (submittedRef.current || isUpdating) return;
     if (!selectedTier || !shipment || !estimate) return;
+    submittedRef.current = true;
 
     const pickupAddress = shipment.pickupAddress || shipment.sender;
     const dropoffAddress = shipment.dropoffAddress || shipment.recipient;
@@ -368,6 +388,7 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
       customs: isInternational ? shipment.customs : undefined,
       userCountryCode: countryCode,
       preferredPaymentOption: paymentMethod,
+      currency: displayPrice(selectedTier, quotedCurrency).currency,
       // These trigger the UPDATE flow
       shipmentId,
       invoiceId,
@@ -375,6 +396,7 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
 
     performUpdate(payload, {
       onSuccess: (data) => {
+        submittedRef.current = false;
         addToast({
           title: "Shipment Updated",
           message:
@@ -385,6 +407,7 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
         onUpdateSuccess?.(data);
       },
       onError: (error: unknown) => {
+        submittedRef.current = false;
         let msg = "Unable to update shipment. Please try again.";
         let status: number | undefined;
 
@@ -509,68 +532,78 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
                       <FiCreditCard className="w-3.5 h-3.5" />
                       Payment Method
                     </p>
-                    <div className="grid grid-cols-2 gap-3">
-                      <label
-                        className={`flex items-center p-4 border-2 rounded-xl cursor-pointer transition-all ${
-                          paymentMethod === "stripe"
-                            ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue"
-                            : "border-gray-200 hover:border-brand-blue/50"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="updatePaymentMethod"
-                          value="stripe"
-                          className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue"
-                          checked={paymentMethod === "stripe"}
-                          onChange={() => setPaymentMethod("stripe")}
-                        />
-                        <div className="ml-3">
-                          <span className="block text-sm font-bold text-gray-900">
-                            Stripe
-                          </span>
-                          {!isPolishUser && (
-                            <span className="text-[10px] text-green-700 font-bold">
-                              Recommended
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {canUseStripe && (
+                        <label
+                          className={`flex items-center p-4 border-2 rounded-xl cursor-pointer transition-all ${
+                            paymentMethod === "stripe"
+                              ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue"
+                              : "border-gray-200 hover:border-brand-blue/50"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="updatePaymentMethod"
+                            value="stripe"
+                            className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue"
+                            checked={paymentMethod === "stripe"}
+                            onChange={() => setPaymentMethod("stripe")}
+                          />
+                          <div className="ml-3">
+                            <span className="block text-sm font-bold text-gray-900">
+                              Stripe
                             </span>
-                          )}
-                        </div>
-                      </label>
-                      <label
-                        className={`flex items-center p-4 border-2 rounded-xl transition-all ${
-                          isEUR
-                            ? "border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed"
-                            : paymentMethod === "payu"
-                              ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue cursor-pointer"
-                              : "border-gray-200 hover:border-brand-blue/50 cursor-pointer"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="updatePaymentMethod"
-                          value="payu"
-                          disabled={isEUR}
-                          className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue disabled:cursor-not-allowed"
-                          checked={paymentMethod === "payu"}
-                          onChange={() => setPaymentMethod("payu")}
-                        />
-                        <div className="ml-3">
-                          <span className="block text-sm font-bold text-gray-900">
-                            PayU
-                          </span>
-                          {isEUR ? (
-                            <span className="text-[10px] text-gray-500 font-bold">
-                              PayU only supports PLN payments
-                            </span>
-                          ) : (
-                            isPolishUser && (
-                              <span className="text-[10px] text-green-700 font-bold">
+                            {(!isPolishUser || !canUsePayu) && (
+                              <span className="text-[10px] text-brand-blue font-bold">
                                 Recommended
                               </span>
-                            )
-                          )}
-                        </div>
-                      </label>
+                            )}
+                          </div>
+                        </label>
+                      )}
+                      {payuAvailable && (
+                        <label
+                          className={`flex items-center p-4 border-2 rounded-xl transition-all ${
+                            isEUR
+                              ? "border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed"
+                              : paymentMethod === "payu"
+                                ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue cursor-pointer"
+                                : "border-gray-200 hover:border-brand-blue/50 cursor-pointer"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="updatePaymentMethod"
+                            value="payu"
+                            disabled={isEUR}
+                            className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue disabled:cursor-not-allowed"
+                            checked={paymentMethod === "payu"}
+                            onChange={() => setPaymentMethod("payu")}
+                          />
+                          <div className="ml-3">
+                            <span className="block text-sm font-bold text-gray-900">
+                              PayU
+                            </span>
+                            {isEUR ? (
+                              <span className="text-[10px] text-gray-500 font-bold">
+                                PayU only supports PLN payments
+                              </span>
+                            ) : (
+                              isPolishUser && (
+                                <span className="text-[10px] text-brand-blue font-bold">
+                                  Recommended
+                                </span>
+                              )
+                            )}
+                          </div>
+                        </label>
+                      )}
+                      {noPaymentGatewayAvailable && (
+                        <p className="text-xs font-medium text-danger-fg sm:col-span-2">
+                          Online payment is currently unavailable for this
+                          currency. Please contact support.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -584,7 +617,12 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
                   className="w-full h-14 rounded-2xl text-base font-black shadow-lg shadow-brand-blue/20"
                   onClick={handleConfirmUpdate}
                   isLoading={isUpdating}
-                  disabled={!selectedTier || isUpdating || isCalculatingRates}
+                  disabled={
+                    !selectedTier ||
+                    isUpdating ||
+                    isCalculatingRates ||
+                    noPaymentGatewayAvailable
+                  }
                 >
                   {isUpdating ? (
                     "Updating…"

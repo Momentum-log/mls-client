@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useShipmentStore, Address, Package } from "@/store/shipment-store";
 import { type TimelineStep } from "@/components/shipment/vertical-timeline";
@@ -52,6 +52,10 @@ import { BILLING_BLOCK_REASONS, type BillingProfile } from "@/types/billing";
 import { isTaxCheckPending } from "@/utils/billing";
 import { useAuthStore } from "@/store/auth-store";
 import { useQueryClient } from "@tanstack/react-query";
+import {
+  clearPendingQuote,
+  loadPendingQuote,
+} from "@/utils/pending-quote";
 
 /** Weight threshold for heavy shipment modal (in kg) */
 const HEAVY_SHIPMENT_THRESHOLD = 70;
@@ -188,20 +192,94 @@ export default function NewShipmentPage() {
   ]);
 
   const handleVerifyEmail = () => {
-    router.push("/app/account?openVerifyEmail=1&next=/app/shipments/new");
+    const nextTarget =
+      source === "quote" || loadPendingQuote()
+        ? "/app/shipments/new?source=quote"
+        : "/app/shipments/new";
+    router.push(
+      `/app/account?openVerifyEmail=1&next=${encodeURIComponent(nextTarget)}`,
+    );
   };
+
+  const needsAuthBackfillRef = useRef(false);
 
   useEffect(() => {
     resetEstimateSignature();
     if (source === "duplicate") {
       // Preservation Mode: Don't reset. Just clean the URL.
       router.replace("/app/shipments/new");
-    } else {
-      // Clean Entry Mode: Reset everything.
-      reset();
+      return;
     }
+
+    const pendingQuote = source === "quote" ? loadPendingQuote() : null;
+    if (source === "quote" && pendingQuote) {
+      reset();
+      const hydratedUser = useAuthStore.getState().user;
+      if (!hydratedUser) {
+        needsAuthBackfillRef.current = true;
+      }
+      if (pendingQuote.pickup) {
+        setSender({
+          name: pendingQuote.pickup.name || hydratedUser?.name || "",
+          company:
+            pendingQuote.pickup.company || hydratedUser?.companyName || "",
+          street: pendingQuote.pickup.street || "",
+          city: pendingQuote.pickup.city || "",
+          postalCode: pendingQuote.pickup.postalCode || "",
+          country: pendingQuote.pickup.country || "",
+          phone: pendingQuote.pickup.phone || hydratedUser?.phone || "",
+          stateOrProvinceCode: pendingQuote.pickup.stateOrProvinceCode || "",
+        });
+      }
+      if (pendingQuote.dropoff) {
+        setRecipient({
+          name: pendingQuote.dropoff.name || "",
+          company: pendingQuote.dropoff.company || "",
+          street: pendingQuote.dropoff.street || "",
+          city: pendingQuote.dropoff.city || "",
+          postalCode: pendingQuote.dropoff.postalCode || "",
+          country: pendingQuote.dropoff.country || "",
+          phone: pendingQuote.dropoff.phone || "",
+          stateOrProvinceCode: pendingQuote.dropoff.stateOrProvinceCode || "",
+        });
+      }
+      if (pendingQuote.packages && pendingQuote.packages.length > 0) {
+        setPackages(pendingQuote.packages);
+      }
+      if (pendingQuote.currency === "PLN" || pendingQuote.currency === "EUR") {
+        useCountryStore.getState().setCurrency(pendingQuote.currency);
+      }
+      addToast({
+        title: "Quote restored",
+        message:
+          "Your shipping quote details have been pre-filled. Review and complete your shipment.",
+        type: "info",
+      });
+      router.replace("/app/shipments/new");
+      return;
+    }
+
+    // Clean Entry Mode: Reset everything.
+    reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Run ONCE on mount
+
+  // Backfill blank sender contact fields once authUser hydrates after a cold-load quote restore
+  useEffect(() => {
+    if (!needsAuthBackfillRef.current || !authUser || !sender) return;
+    needsAuthBackfillRef.current = false;
+    const needsName = !sender.name && Boolean(authUser.name);
+    const needsCompany = !sender.company && Boolean(authUser.companyName);
+    const needsPhone = !sender.phone && Boolean(authUser.phone);
+    if (needsName || needsCompany || needsPhone) {
+      setSender({
+        ...sender,
+        name: sender.name || authUser.name || "",
+        company: sender.company || authUser.companyName || "",
+        phone: sender.phone || authUser.phone || "",
+      });
+    }
+  }, [authUser, sender, setSender]);
 
   const steps: TimelineStep[] = useMemo(() => {
     const arr: TimelineStep[] = [
@@ -409,10 +487,18 @@ export default function NewShipmentPage() {
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
+  const submittedRef = React.useRef(false);
+  const [isRedirecting, setIsRedirecting] = React.useState(false);
+
   const handleFinalize = (
     paymentMethod: "stripe" | "payu",
     handover: HandoverPreference,
+    discountCode?: string,
   ) => {
+    if (submittedRef.current || isCreatingShipment || isRedirecting) {
+      return;
+    }
+
     if (
       !sender ||
       !recipient ||
@@ -433,6 +519,8 @@ export default function NewShipmentPage() {
       requireBilling("Add your billing details before creating the shipment.");
       return;
     }
+
+    submittedRef.current = true;
 
     const payload = buildCreateShipmentPayload({
       estimateId,
@@ -457,10 +545,13 @@ export default function NewShipmentPage() {
       invoiceId,
       currency: chargeCurrency,
       handover,
+      discountCode,
     });
 
     performCreateShipment(payload, {
       onSuccess: (data) => {
+        setIsRedirecting(true);
+        clearPendingQuote();
         if (data?.paymentGateway) {
           localStorage.setItem("lastPaymentGateway", data.paymentGateway);
         }
@@ -468,19 +559,29 @@ export default function NewShipmentPage() {
           localStorage.setItem("lastShipmentId", data.shipmentId);
         }
 
+        const paidWithDiscount = Boolean(data?.paidWithDiscount || data?.paid);
+
         addToast({
-          title: "Shipment Initialized",
-          message: "Redirecting to invoice...",
+          title: paidWithDiscount
+            ? "Shipment Paid with Discount"
+            : "Shipment Initialized",
+          message: paidWithDiscount
+            ? "Your discount covered the full total. Redirecting to your shipment..."
+            : "Redirecting to invoice...",
           type: "success",
         });
 
         // Small delay to let the user see the toast
         setTimeout(() => {
-          if (data.invoice?.id) {
+          if (paidWithDiscount && data?.shipmentId) {
+            router.push(`/app/shipments/${data.shipmentId}`);
+          } else if (data.invoice?.id) {
             router.push(`/app/invoices/${data.invoice.id}`);
           } else if (data.checkoutUrl) {
             window.location.href = data.checkoutUrl;
           } else {
+            submittedRef.current = false;
+            setIsRedirecting(false);
             addToast({
               title: "Error",
               message: "Invoice or Checkout URL not found. Please try again.",
@@ -490,6 +591,8 @@ export default function NewShipmentPage() {
         }, 1000);
       },
       onError: (error: unknown) => {
+        submittedRef.current = false;
+        setIsRedirecting(false);
         let msg = "Unable to create shipment. Please try again.";
         let isAddressRequired = false;
         let status: number | undefined;
@@ -617,6 +720,11 @@ export default function NewShipmentPage() {
       <AddressRequiredModal
         isOpen={shouldShowAddressModal}
         onDismiss={() => router.push("/app/dashboard")}
+        nextPath={
+          source === "quote" || loadPendingQuote()
+            ? "/app/shipments/new?source=quote"
+            : "/app/shipments/new"
+        }
       />
 
       <div
@@ -925,7 +1033,7 @@ export default function NewShipmentPage() {
           footnote={estimate?.footnote}
           reverseChargeFootnote={estimate?.reverseChargeFootnote}
           onFinalize={handleFinalize}
-          isLoading={isCreatingShipment}
+          isLoading={isCreatingShipment || isRedirecting}
         />
 
         {/* Heavy Shipment Modal */}

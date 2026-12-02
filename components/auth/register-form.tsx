@@ -132,7 +132,19 @@ const RegisterForm = () => {
         });
 
         setTimeout(() => {
-          router.push("/login?registered=true");
+          const rawRedirect = new URLSearchParams(window.location.search).get(
+            "redirect",
+          );
+          const safeRedirect =
+            rawRedirect &&
+            rawRedirect.startsWith("/") &&
+            !rawRedirect.startsWith("//")
+              ? rawRedirect
+              : null;
+          const nextQuery = safeRedirect
+            ? `&redirect=${encodeURIComponent(safeRedirect)}`
+            : "";
+          router.push(`/login?registered=true${nextQuery}`);
         }, 1500);
       } catch (err) {
         const error = err as AxiosError<{ error: string; details?: string }>;
