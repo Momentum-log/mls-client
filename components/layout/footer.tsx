@@ -126,6 +126,9 @@ export default function Footer() {
             <Link href="/terms" className="text-navy-muted no-underline hover:text-white">
               {t.terms}
             </Link>
+            <Link href="/refund-policy" className="text-navy-muted no-underline hover:text-white">
+              {t.refundPolicy}
+            </Link>
             <Link href="/privacy" className="text-navy-muted no-underline hover:text-white">
               {t.privacy}
             </Link>

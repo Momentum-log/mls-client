@@ -16,7 +16,7 @@ export default function TermsPage() {
             Terms and Conditions
           </h1>
           <p className="text-sm text-gray-500 mb-8">
-            Last updated: February 7, 2026
+            Last updated: December 2, 2026
           </p>
 
           <div className="prose prose-gray max-w-none space-y-6 text-gray-700 text-sm leading-relaxed">
@@ -55,9 +55,15 @@ export default function TermsPage() {
             <p>
               All prices displayed on our platform are in the currency indicated
               at the time of checkout. You agree to pay the full amount for your
-              shipment before services are rendered. Refund policies are subject
-              to the terms of the individual carrier and Momentum Logistics
-              Service&apos;s discretion.
+              shipment before services are rendered. Cancellations, refunds,
+              statutory withdrawal rights and complaints are governed by our{" "}
+              <Link
+                href="/refund-policy"
+                className="text-brand-blue hover:underline font-medium"
+              >
+                Cancellations, Refunds and Complaints Policy
+              </Link>
+              .
             </p>
 
             <h2 className="text-lg font-bold text-gray-900">

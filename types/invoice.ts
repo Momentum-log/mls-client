@@ -213,6 +213,8 @@ export interface TaxBreakdown {
  * Customer invoice data - what customers see
  */
 export interface Invoice {
+  /** Raw Prisma primary key (UUID) returned on nested shipment.invoice payloads */
+  id?: string;
   /** Unique identifier (UUID) */
   invoiceId: string;
   /** User-friendly invoice number (MLS-INV-XXXXXX-YYYY format) */

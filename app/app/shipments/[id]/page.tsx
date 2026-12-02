@@ -314,7 +314,7 @@ export default function ShipmentDetailsPage() {
         shipmentId={shipment.id}
         shipmentStatus={shipment.shipmentStatus}
         trackingNumber={shipment.customTrackingNumber}
-        invoiceId={rawData?.invoice?.invoiceId}
+        invoiceId={rawData?.invoice?.id ?? rawData?.invoice?.invoiceId}
         hasLabel={Boolean(shipment.labelUrl)}
         scheduledPickupDate={shipment.scheduledPickupDate}
         pickupReadyTime={shipment.pickupReadyTime}
@@ -620,7 +620,7 @@ export default function ShipmentDetailsPage() {
           onClose={() => setIsUpdateModalOpen(false)}
           shipment={rawData}
           shipmentId={shipment.id}
-          invoiceId={rawData.invoice.invoiceId}
+          invoiceId={rawData.invoice.id ?? rawData.invoice.invoiceId}
           onUpdateSuccess={handleUpdateSuccess}
         />
       )}

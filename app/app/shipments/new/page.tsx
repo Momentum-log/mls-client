@@ -487,11 +487,18 @@ export default function NewShipmentPage() {
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
+  const submittedRef = React.useRef(false);
+  const [isRedirecting, setIsRedirecting] = React.useState(false);
+
   const handleFinalize = (
     paymentMethod: "stripe" | "payu",
     handover: HandoverPreference,
     discountCode?: string,
   ) => {
+    if (submittedRef.current || isCreatingShipment || isRedirecting) {
+      return;
+    }
+
     if (
       !sender ||
       !recipient ||
@@ -512,6 +519,8 @@ export default function NewShipmentPage() {
       requireBilling("Add your billing details before creating the shipment.");
       return;
     }
+
+    submittedRef.current = true;
 
     const payload = buildCreateShipmentPayload({
       estimateId,
@@ -541,6 +550,7 @@ export default function NewShipmentPage() {
 
     performCreateShipment(payload, {
       onSuccess: (data) => {
+        setIsRedirecting(true);
         clearPendingQuote();
         if (data?.paymentGateway) {
           localStorage.setItem("lastPaymentGateway", data.paymentGateway);
@@ -570,6 +580,8 @@ export default function NewShipmentPage() {
           } else if (data.checkoutUrl) {
             window.location.href = data.checkoutUrl;
           } else {
+            submittedRef.current = false;
+            setIsRedirecting(false);
             addToast({
               title: "Error",
               message: "Invoice or Checkout URL not found. Please try again.",
@@ -579,6 +591,8 @@ export default function NewShipmentPage() {
         }, 1000);
       },
       onError: (error: unknown) => {
+        submittedRef.current = false;
+        setIsRedirecting(false);
         let msg = "Unable to create shipment. Please try again.";
         let isAddressRequired = false;
         let status: number | undefined;
@@ -1019,7 +1033,7 @@ export default function NewShipmentPage() {
           footnote={estimate?.footnote}
           reverseChargeFootnote={estimate?.reverseChargeFootnote}
           onFinalize={handleFinalize}
-          isLoading={isCreatingShipment}
+          isLoading={isCreatingShipment || isRedirecting}
         />
 
         {/* Heavy Shipment Modal */}

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FiX,
@@ -28,6 +29,10 @@ import {
   validateDiscountCode,
   type ValidatedDiscountResponse,
 } from "@/api/discounts";
+import {
+  pickDefaultGateway,
+  usePaymentGateways,
+} from "@/hooks/payments/use-payment-gateways";
 import { extractApiError } from "@/utils/error-handler";
 import { displayPrice } from "@/utils/price";
 import PriceSummary from "@/components/shipping/price-summary";
@@ -73,6 +78,11 @@ export default function SummaryDrawer({
   const isPolishUser = sender?.country?.toUpperCase() === "PL";
   const price = tier ? displayPrice(tier, currency) : null;
   const isEUR = price?.currency === "EUR";
+  const { stripeAvailable, payuAvailable } = usePaymentGateways();
+  const canUsePayu = payuAvailable && !isEUR;
+  const canUseStripe = stripeAvailable;
+  const noPaymentGatewayAvailable =
+    !canUseStripe && !canUsePayu;
   const [paymentMethod, setPaymentMethod] = React.useState<"stripe" | "payu">(
     "stripe",
   );
@@ -148,14 +158,16 @@ export default function SummaryDrawer({
   };
 
   React.useEffect(() => {
-    if (isOpen) {
-      if (isEUR) {
-        setPaymentMethod("stripe");
-      } else {
-        setPaymentMethod(isPolishUser ? "payu" : "stripe");
-      }
-    }
-  }, [isPolishUser, isOpen, isEUR]);
+    if (!isOpen) return;
+    setPaymentMethod(
+      pickDefaultGateway({
+        isPolishUser,
+        isEUR,
+        stripeAvailable,
+        payuAvailable,
+      }),
+    );
+  }, [isPolishUser, isOpen, isEUR, stripeAvailable, payuAvailable]);
 
   return (
     <AnimatePresence>
@@ -448,76 +460,89 @@ export default function SummaryDrawer({
                   </h4>
                 </div>
                 <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm space-y-3">
-                  <label
-                    className={`flex p-4 border rounded-xl cursor-pointer transition-all ${
-                      paymentMethod === "stripe"
-                        ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue"
-                        : "border-gray-200 hover:border-brand-blue/50"
-                    }`}
-                  >
-                    <div className="flex items-center h-5">
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="stripe"
-                        className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue"
-                        checked={paymentMethod === "stripe"}
-                        onChange={(e) =>
-                          setPaymentMethod(e.target.value as "stripe" | "payu")
-                        }
-                      />
-                    </div>
-                    <div className="ml-3 flex-1">
-                      <span className="block text-sm font-bold text-gray-900">
-                        Stripe
-                      </span>
-                      <span className="block text-xs text-gray-500 mt-1">
-                        Visa, Mastercard, Google Pay, Apple Pay
-                      </span>
-                    </div>
-                    {!isPolishUser && (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-green-100 text-green-800 self-start">
-                        Recommended
-                      </span>
-                    )}
-                  </label>
+                  {canUseStripe && (
+                    <label
+                      className={`flex p-4 border rounded-xl cursor-pointer transition-all ${
+                        paymentMethod === "stripe"
+                          ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue"
+                          : "border-gray-200 hover:border-brand-blue/50"
+                      }`}
+                    >
+                      <div className="flex items-center h-5">
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value="stripe"
+                          className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue"
+                          checked={paymentMethod === "stripe"}
+                          onChange={(e) =>
+                            setPaymentMethod(e.target.value as "stripe" | "payu")
+                          }
+                        />
+                      </div>
+                      <div className="ml-3 flex-1">
+                        <span className="block text-sm font-bold text-gray-900">
+                          Stripe
+                        </span>
+                        <span className="block text-xs text-gray-500 mt-1">
+                          Visa, Mastercard, Google Pay, Apple Pay
+                        </span>
+                      </div>
+                      {(!isPolishUser || !canUsePayu) && (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-brand-blue-tint text-brand-blue self-start">
+                          Recommended
+                        </span>
+                      )}
+                    </label>
+                  )}
 
-                  <label
-                    className={`flex p-4 border rounded-xl transition-all ${
-                      isEUR
-                        ? "border-gray-100 bg-gray-50 opacity-50 cursor-not-allowed"
-                        : paymentMethod === "payu"
-                        ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue cursor-pointer"
-                        : "border-gray-200 hover:border-brand-blue/50 cursor-pointer"
-                    }`}
-                  >
-                    <div className="flex items-center h-5">
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="payu"
-                        className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue disabled:opacity-50"
-                        checked={paymentMethod === "payu"}
-                        disabled={isEUR}
-                        onChange={(e) =>
-                          setPaymentMethod(e.target.value as "stripe" | "payu")
-                        }
-                      />
-                    </div>
-                    <div className="ml-3 flex-1">
-                      <span className="block text-sm font-bold text-gray-900">
-                        PayU
-                      </span>
-                      <span className="block text-xs text-gray-500 mt-1">
-                        {isEUR ? "PayU only supports PLN payments" : "BLIK, Bank transfer, Polish cards"}
-                      </span>
-                    </div>
-                    {isPolishUser && !isEUR && (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-green-100 text-green-800 self-start">
-                        Recommended
-                      </span>
-                    )}
-                  </label>
+                  {payuAvailable && (
+                    <label
+                      className={`flex p-4 border rounded-xl transition-all ${
+                        isEUR
+                          ? "border-gray-100 bg-gray-50 opacity-50 cursor-not-allowed"
+                          : paymentMethod === "payu"
+                            ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue cursor-pointer"
+                            : "border-gray-200 hover:border-brand-blue/50 cursor-pointer"
+                      }`}
+                    >
+                      <div className="flex items-center h-5">
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value="payu"
+                          className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue disabled:opacity-50"
+                          checked={paymentMethod === "payu"}
+                          disabled={isEUR}
+                          onChange={(e) =>
+                            setPaymentMethod(e.target.value as "stripe" | "payu")
+                          }
+                        />
+                      </div>
+                      <div className="ml-3 flex-1">
+                        <span className="block text-sm font-bold text-gray-900">
+                          PayU
+                        </span>
+                        <span className="block text-xs text-gray-500 mt-1">
+                          {isEUR
+                            ? "PayU only supports PLN payments"
+                            : "BLIK, Bank transfer, Polish cards"}
+                        </span>
+                      </div>
+                      {isPolishUser && !isEUR && (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-brand-blue-tint text-brand-blue self-start">
+                          Recommended
+                        </span>
+                      )}
+                    </label>
+                  )}
+
+                  {noPaymentGatewayAvailable && (
+                    <p className="text-xs font-medium text-danger-fg">
+                      Online payment is currently unavailable for this currency.
+                      Please contact support.
+                    </p>
+                  )}
                 </div>
               </div>
               )}
@@ -531,15 +556,33 @@ export default function SummaryDrawer({
                 className="w-full h-14 rounded-2xl text-lg font-black shadow-xl shadow-brand-blue/20"
                 onClick={handlePay}
                 isLoading={isLoading}
-                disabled={isLoading}
+                disabled={
+                  isLoading || (!isFreeWithDiscount && noPaymentGatewayAvailable)
+                }
               >
                 {isFreeWithDiscount
                   ? "Complete Shipment (Paid with Discount)"
                   : "Create Shipment"}{" "}
                 <FiCheck className="ml-2" />
               </Button>
-              <p className="text-[10px] text-center text-gray-400 font-bold uppercase tracking-widest mt-4">
-                By clicking create, you agree to our terms of service.
+              <p className="text-[11px] text-center text-gray-500 font-medium mt-4 leading-relaxed">
+                By clicking create, you agree to our{" "}
+                <Link
+                  href="/terms"
+                  target="_blank"
+                  className="text-brand-blue hover:underline font-semibold"
+                >
+                  Terms &amp; Conditions
+                </Link>{" "}
+                and{" "}
+                <Link
+                  href="/refund-policy"
+                  target="_blank"
+                  className="text-brand-blue hover:underline font-semibold"
+                >
+                  Cancellations, Refunds &amp; Complaints Policy
+                </Link>
+                .
               </p>
             </div>
           </motion.div>
