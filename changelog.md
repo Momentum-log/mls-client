@@ -5,6 +5,12 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-04 - OSS VAT & Reverse-Charge invoice display updates
+
+- **Added**: `"OSS"` VAT code and `departureCountry` / `displayLabel` support on `PublicPrice` (`types/shipping.ts`) and `DisplayPrice` (`utils/price.ts` `formatDisplayVatLabel`).
+- **Changed**: replaced hardcoded `23%` VAT labels in `price-summary.tsx`, `tier-selection.tsx`, `booking-sidebar.tsx`, `mobile-booking-bar.tsx`, `InvoiceReceiptView.tsx`, and `InvoiceReceiptNew.tsx` to render dynamic OSS labels (`VAT DE 19% (OSS)`) and Reverse-Charge `np.` + `"Odwrotne obciążenie / Reverse charge"`.
+- Verification: `bunx tsc --noEmit` passes (0 errors).
+
 ## [Unreleased] - 2026-12-02 - Full marketing-site Polish localization & instant language switcher
 
 - **Fixed**: language selector in `HeaderRegionMenu` (`components/layout/header-region-menu.tsx`) now persists `mls_lang` cookie (and per-user preference in `localStorage` when signed in) and switches locale immediately on click, matching region/currency behavior without requiring a separate click on Save preferences.

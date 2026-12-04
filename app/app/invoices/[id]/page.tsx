@@ -36,7 +36,13 @@ export default function InvoiceDetailPage() {
     isError: isGetInvoiceError,
   } = useGetInvoice(invoiceId);
 
-  const invoice = invoiceResponse?.data?.details;
+  const rawDetails = invoiceResponse?.data?.details;
+  const rawInvoice = invoiceResponse?.data?.invoice;
+  const invoice = (
+    rawDetails && rawInvoice
+      ? { ...rawDetails, ...rawInvoice }
+      : rawInvoice ?? rawDetails
+  ) as typeof rawDetails;
   const shipment = invoiceResponse?.data?.shipment;
 
   const pickupLabel = shipment
@@ -55,7 +61,8 @@ export default function InvoiceDetailPage() {
   const itemQuantity = shipment?.customs?.categoryOfItem?.length || 1;
 
   const [showUpdateModal, setShowUpdateModal] = useState(false);
-  const isInvoiceExpired = invoice?.isExpired ?? false;
+  const isInvoiceExpired =
+    invoiceResponse?.data?.details?.isExpired ?? invoice?.isExpired ?? false;
 
   const handleUpdateSuccess = () => {
     queryClient.invalidateQueries({ queryKey: ["get-invoice", invoiceId] });
