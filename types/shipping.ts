@@ -262,10 +262,12 @@ export interface PublicPrice {
   total: number;
   currency: string;
   vat: {
-    /** `23` Polish VAT inside the total; every other code shows VAT 0.00. */
-    code: "0" | "23" | "RC" | "NP" | "NP_REVIEW";
+    /** `23` Polish VAT, `OSS` departure-country EU VAT; other codes show VAT 0.00. */
+    code: "0" | "23" | "RC" | "NP" | "NP_REVIEW" | "OSS";
     ratePercent: number;
     amount: number;
+    departureCountry?: string | null;
+    displayLabel?: string;
   };
   totals: Record<string, { total: number; vat: number }>;
 }

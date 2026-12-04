@@ -244,9 +244,23 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
     (typeof rawTax?.noteEn === "string" && rawTax.noteEn) ||
     (typeof rawTax?.notePl === "string" && rawTax.notePl) ||
     null;
+  const buyerNip =
+    (typeof rawBuyer?.nip === "string" && rawBuyer.nip) ||
+    getString("buyerNip") ||
+    getString("buyerNIP") ||
+    getString("vatId") ||
+    "";
   const lineItems = Array.isArray(rawInvoice.lineItems)
     ? (rawInvoice.lineItems as InvoiceLineItem[])
     : [];
+  const fallbackTaxRate =
+    typeof rawTax?.rate === "number"
+      ? rawTax.rate
+      : totalVATAmount > 0
+        ? 23
+        : 0;
+  const fallbackTaxCode =
+    typeof rawTax?.vatCode === "string" ? rawTax.vatCode : undefined;
   const displayLineItems =
     lineItems.length > 0
       ? lineItems
@@ -260,7 +274,8 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
             quantity: Math.max(1, itemQuantity || 1),
             unitNetPrice: totalNetAmount / Math.max(1, itemQuantity || 1),
             netValue: totalNetAmount,
-            taxRate: totalVATAmount > 0 ? 23 : 0,
+            taxRate: fallbackTaxRate,
+            taxCode: fallbackTaxCode,
             vatAmount: totalVATAmount,
             grossValue: totalGrossAmount,
             gtuCode: "GTU_13",
@@ -276,7 +291,41 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
   const vatInPln = getNumberish(rawInvoice.vatAmountPln);
   const showNbpRate =
     normalizedCurrency === "EUR" && nbpRate > 0 && !!nbpRateDate && vatInPln > 0;
-  const isReverseCharge = displayLineItems.some((item) => item.taxCode === "RC");
+  const taxMeta = (rawInvoice.tax ?? null) as
+    | {
+        vatCode?: string | null;
+        rate?: number;
+        vatDisplayLabel?: string;
+        departureCountry?: string | null;
+        notePl?: string | null;
+        noteEn?: string | null;
+      }
+    | null;
+  const firstLineTaxCode = displayLineItems[0]?.taxCode ?? taxMeta?.vatCode ?? null;
+  const firstLineTaxRate =
+    typeof displayLineItems[0]?.taxRate === "number"
+      ? displayLineItems[0].taxRate
+      : typeof taxMeta?.rate === "number"
+        ? taxMeta.rate
+        : (totalVATAmount ?? 0) > 0
+          ? 23
+          : 0;
+  const isReverseCharge =
+    firstLineTaxCode === "RC" ||
+    displayLineItems.some((item) => item.taxCode === "RC");
+  const isOss =
+    firstLineTaxCode === "OSS" ||
+    displayLineItems.some((item) => item.taxCode === "OSS");
+  const vatTotalsLabel =
+    taxMeta?.vatDisplayLabel
+      ? taxMeta.vatDisplayLabel.startsWith("VAT")
+        ? taxMeta.vatDisplayLabel
+        : `VAT (${taxMeta.vatDisplayLabel})`
+      : isReverseCharge
+        ? "VAT (np.)"
+        : isOss && (taxMeta?.departureCountry || displayLineItems[0]?.shipmentOriginCountry)
+          ? `VAT ${taxMeta?.departureCountry || displayLineItems[0]?.shipmentOriginCountry} ${firstLineTaxRate}% (OSS)`
+          : `VAT (${firstLineTaxRate}%)`;
 
   const paymentLinks = Array.isArray(rawInvoice.paymentLinks)
     ? (rawInvoice.paymentLinks as InvoicePaymentLink[])
@@ -401,16 +450,20 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
               <p className="text-sm text-gray-600 leading-relaxed font-medium">
                 {buildAddressString(
                   sellerStreet,
-                  sellerBuildingNumber,
                   sellerCity,
                   sellerPostalCode,
+                  sellerBuildingNumber,
                   sellerApartmentNumber,
                 )}
               </p>
               {sellerNIP && (
                 <p className="text-xs text-gray-500 font-medium mt-3">
-                  <span className="font-bold text-gray-600">NIP:</span>{" "}
-                  {sellerNIP}
+                  <span className="font-bold text-gray-600">
+                    {isReverseCharge ? "VAT / NIP:" : "NIP:"}
+                  </span>{" "}
+                  {isReverseCharge && !sellerNIP.toUpperCase().startsWith("PL")
+                    ? `PL${sellerNIP.replace(/[\s-]+/g, "")}`
+                    : sellerNIP}
                 </p>
               )}
             </div>
@@ -430,6 +483,14 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
               ) : (
                 <p className="text-sm text-gray-400 italic">
                   Address not provided
+                </p>
+              )}
+              {buyerNip && (
+                <p className="text-xs text-gray-500 font-medium mt-3">
+                  <span className="font-bold text-gray-600">
+                    {isReverseCharge ? "EU VAT:" : "NIP / VAT:"}
+                  </span>{" "}
+                  {buyerNip}
                 </p>
               )}
             </div>
@@ -476,7 +537,9 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
                 <p className="text-[10px] text-gray-400 font-medium md:hidden">
                   {itemQuantity || item.quantity} ×{" "}
                   {formatCurrency(item.unitNetPrice, normalizedCurrency)} • VAT{" "}
-                  {formatTaxRate(item.taxRate)}
+                  {item.taxCode === "RC" || item.taxCode === "NP" || item.taxCode === "NP_REVIEW"
+                    ? "np."
+                    : formatTaxRate(item.taxRate)}
                 </p>
               </div>
               <div className="hidden md:block col-span-1 text-right text-sm text-gray-700 font-medium">
@@ -486,7 +549,9 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
                 {formatCurrency(item.unitNetPrice, normalizedCurrency)}
               </div>
               <div className="hidden md:block col-span-1 text-center text-xs text-gray-500 font-medium">
-                {formatTaxRate(item.taxRate || 0)}
+                {item.taxCode === "RC" || item.taxCode === "NP" || item.taxCode === "NP_REVIEW"
+                  ? "np."
+                  : formatTaxRate(item.taxRate || 0)}
               </div>
               <div className="col-span-3 text-right font-bold text-gray-900 text-sm font-mono">
                 {formatCurrency(item.grossValue, normalizedCurrency)}
@@ -528,10 +593,12 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-gray-600 font-semibold">
-                VAT ({(totalVATAmount ?? 0) > 0 ? "23%" : "0%"})
+                {vatTotalsLabel}
               </span>
               <span className="text-gray-800 font-mono font-semibold">
-                {formatCurrency(totalVATAmount ?? 0, normalizedCurrency)}
+                {isReverseCharge
+                  ? "np."
+                  : formatCurrency(totalVATAmount ?? 0, normalizedCurrency)}
               </span>
             </div>
             {showNbpRate && (
@@ -542,7 +609,8 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
             )}
             {isReverseCharge && (
               <p className="m-0 text-xs text-gray-500">
-                Reverse charge – VAT to be accounted for by the customer.
+                {taxMeta?.notePl || "Odwrotne obciążenie"} /{" "}
+                {taxMeta?.noteEn || "Reverse charge"}
               </p>
             )}
             <div className="border-t border-gray-200 pt-3 mt-3 flex justify-between items-baseline">

@@ -12,7 +12,7 @@ import {
   TierKey,
 } from "@/types/shipping";
 import { formatCurrency } from "@/utils/currency-formatter";
-import { displayPrice } from "@/utils/price";
+import { displayPrice, formatDisplayVatLabel } from "@/utils/price";
 import QuoteNotices, { needsQuoteRequest } from "@/components/shipping/quote-notices";
 
 interface TierSelectionProps {
@@ -212,7 +212,7 @@ export default function TierSelection({
                   <div className="text-[10px] font-bold text-gray-500 mt-0.5">
                     {price.vat === null
                       ? "Est. total"
-                      : `${price.vatCode === "23" ? `incl. ${price.ratePercent}% VAT` : "VAT"} ${formatCurrency(price.vat, price.currency)}`}
+                      : `${formatDisplayVatLabel(price)} ${formatCurrency(price.vat, price.currency)}`}
                   </div>
                 </div>
               </div>

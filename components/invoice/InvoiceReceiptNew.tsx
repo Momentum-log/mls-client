@@ -53,17 +53,17 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
   const currency = invoice.currency === "EUR" ? "EUR" : "PLN";
   const buyerAddress = buildAddressString(
     invoice.buyerStreet,
-    invoice.buyerBuildingNumber,
     invoice.buyerCity,
     invoice.buyerPostalCode,
+    invoice.buyerBuildingNumber,
     invoice.buyerApartmentNumber,
   );
 
   const sellerAddress = buildAddressString(
     invoice.sellerStreet,
-    invoice.sellerBuildingNumber,
     invoice.sellerCity,
     invoice.sellerPostalCode,
+    invoice.sellerBuildingNumber,
     invoice.sellerApartmentNumber,
   );
 
@@ -151,12 +151,61 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
               {formatCurrency(invoice.totalNetAmount, currency)}
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">VAT (23%):</span>
-            <span className="font-mono">
-              {formatCurrency(invoice.totalVATAmount, currency)}
-            </span>
-          </div>
+          {(() => {
+            const invAny = invoice as unknown as {
+              tax?: {
+                vatDisplayLabel?: string;
+                vatCode?: string;
+                rate?: number;
+                departureCountry?: string | null;
+                notePl?: string | null;
+                noteEn?: string | null;
+              };
+              lineItems?: Array<{
+                taxCode?: string | null;
+                taxRate?: number;
+                shipmentOriginCountry?: string;
+              }>;
+            };
+            const first = invAny.lineItems?.[0];
+            const code = invAny.tax?.vatCode ?? first?.taxCode ?? null;
+            const isRc = code === "RC";
+            const rate =
+              typeof invAny.tax?.rate === "number"
+                ? invAny.tax.rate
+                : typeof first?.taxRate === "number"
+                  ? first.taxRate
+                  : invoice.totalVATAmount > 0
+                    ? 23
+                    : 0;
+            const country = invAny.tax?.departureCountry ?? first?.shipmentOriginCountry;
+            const label = invAny.tax?.vatDisplayLabel
+              ? invAny.tax.vatDisplayLabel.startsWith("VAT")
+                ? `${invAny.tax.vatDisplayLabel}:`
+                : `VAT (${invAny.tax.vatDisplayLabel}):`
+              : isRc
+                ? "VAT (np.):"
+                : code === "OSS" && country
+                  ? `VAT ${country} ${rate}% (OSS):`
+                  : `VAT (${rate}%):`;
+
+            return (
+              <>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{label}</span>
+                  <span className="font-mono">
+                    {isRc ? "np." : formatCurrency(invoice.totalVATAmount, currency)}
+                  </span>
+                </div>
+                {isRc && (
+                  <p className="text-[11px] text-muted-foreground">
+                    {invAny.tax?.notePl || "Odwrotne obciążenie"} /{" "}
+                    {invAny.tax?.noteEn || "Reverse charge"}
+                  </p>
+                )}
+              </>
+            );
+          })()}
           <div className="flex justify-between font-bold border-t border-muted pt-1 mt-1">
             <span>Total Paid:</span>
             <span className="font-mono">
