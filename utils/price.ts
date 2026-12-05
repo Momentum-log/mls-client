@@ -7,10 +7,27 @@ export interface DisplayPrice {
   /** VAT contained in `total`; null when the server did not say. */
   vat: number | null;
   ratePercent: number;
-  /** `23` when Polish VAT is inside the total; any other code means none. */
+  /** `23` Polish VAT, `OSS` departure-country EU VAT; other codes mean 0 VAT. */
   vatCode: PublicPrice["vat"]["code"] | null;
+  departureCountry?: string | null;
+  displayLabel?: string;
   currency: SupportedCurrency;
 }
+
+/** Human-readable VAT line label for quote/checkout summaries. */
+export const formatDisplayVatLabel = (price: DisplayPrice): string => {
+  if (price.vatCode === "OSS") {
+    return price.displayLabel
+      ? `incl. ${price.displayLabel}`
+      : price.departureCountry
+        ? `incl. VAT ${price.departureCountry} ${price.ratePercent}% (OSS)`
+        : `incl. ${price.ratePercent}% VAT (OSS)`;
+  }
+  if (price.vatCode === "23" || (price.ratePercent > 0 && price.vatCode !== "RC")) {
+    return `incl. ${price.ratePercent}% VAT`;
+  }
+  return "VAT";
+};
 
 interface Priced {
   price?: PublicPrice;
@@ -44,6 +61,8 @@ export const displayPrice = (
         vat: wanted.vat,
         ratePercent: price.vat.ratePercent,
         vatCode: price.vat.code,
+        departureCountry: price.vat.departureCountry ?? null,
+        displayLabel: price.vat.displayLabel,
         currency: asCurrency(preferred),
       };
     }
@@ -52,6 +71,8 @@ export const displayPrice = (
       vat: price.vat.amount,
       ratePercent: price.vat.ratePercent,
       vatCode: price.vat.code,
+      departureCountry: price.vat.departureCountry ?? null,
+      displayLabel: price.vat.displayLabel,
       currency: asCurrency(price.currency),
     };
   }

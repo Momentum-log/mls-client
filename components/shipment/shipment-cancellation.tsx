@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { FiAlertTriangle, FiClock, FiXCircle } from "react-icons/fi";
 import Button from "@/components/ui/button";
 import { fieldClasses } from "@/components/ui/input";
@@ -170,7 +171,14 @@ export default function ShipmentCancellation({
       <p className="text-sm text-gray-600 font-medium mb-4">
         {unpaid
           ? "It hasn't been paid for, so you can cancel it straight away."
-          : "While the parcel is still with you, you can ask us to cancel it. If we approve, your payment is refunded."}
+          : "While the parcel is still with you, you can ask us to cancel it. If we approve, your payment is refunded."}{" "}
+        <Link
+          href="/refund-policy"
+          className="text-brand-blue hover:underline font-semibold"
+        >
+          View cancellation &amp; refund policy
+        </Link>
+        .
       </p>
       <Button
         variant="outline"

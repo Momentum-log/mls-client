@@ -5,6 +5,30 @@ import {
   VerifyPaymentResponse,
 } from "@/types/payments";
 
+export interface PaymentGatewayAvailability {
+  enabled: boolean;
+  configured: boolean;
+  available: boolean;
+  currencies: string[];
+}
+
+export interface PaymentGatewaysResponse {
+  stripe: PaymentGatewayAvailability;
+  payu: PaymentGatewayAvailability;
+  fallbackEnabled: boolean;
+}
+
+/**
+ * Fetches publicly available payment gateways from the backend.
+ * @returns Availability and supported currencies for Stripe and PayU.
+ */
+export const getPaymentGateways = async (): Promise<PaymentGatewaysResponse> => {
+  const response = await apiClient.get<PaymentGatewaysResponse>(
+    "/payments/gateways",
+  );
+  return response.data;
+};
+
 /**
  * Normalizes payment invoice API payload to the shared Invoice model.
  *

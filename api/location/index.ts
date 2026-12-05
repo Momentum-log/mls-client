@@ -50,11 +50,12 @@ export const getCities = async (
 export const getAutocomplete = async (
   input: string,
   sessiontoken?: string,
+  country?: string,
 ): Promise<AutocompleteSuggestion[]> => {
   const response = await apiClient.get<AutocompleteSuggestion[]>(
     "/locations/autocomplete",
     {
-      params: { input, sessiontoken },
+      params: { input, sessiontoken, ...(country ? { country } : {}) },
     },
   );
   return response.data;
@@ -74,6 +75,21 @@ export const getPlaceDetails = async (
     {
       params: { placeId, sessiontoken },
     },
+  );
+  return response.data;
+};
+
+/**
+ * Resolves city, state/province, and country from a postal/ZIP code or full address.
+ */
+export const lookupPostalCode = async (params: {
+  postalCode?: string;
+  country?: string;
+  query?: string;
+}): Promise<PlaceDetails | null> => {
+  const response = await apiClient.get<PlaceDetails | null>(
+    "/locations/lookup-postal",
+    { params },
   );
   return response.data;
 };

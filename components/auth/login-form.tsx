@@ -13,6 +13,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { setPersistencePreference } from "@/utils/secure-storage";
+import { loadPendingQuote } from "@/utils/pending-quote";
 
 const loginSchema = z.object({
   identifier: z.string().min(1, "Email or phone number is required"),
@@ -106,12 +107,15 @@ const LoginForm = () => {
           "redirect",
         );
         // Only allow local relative paths (reject protocol-relative `//` or external URLs).
+        const hasPendingQuote = Boolean(loadPendingQuote());
         const safeRedirect =
           rawRedirect &&
           rawRedirect.startsWith("/") &&
           !rawRedirect.startsWith("//")
             ? rawRedirect
-            : "/app/dashboard";
+            : hasPendingQuote
+              ? "/app/shipments/new?source=quote"
+              : "/app/dashboard";
         router.push(safeRedirect);
       } catch (err) {
         const error = err as AxiosError<{ error: string; details?: string }>;

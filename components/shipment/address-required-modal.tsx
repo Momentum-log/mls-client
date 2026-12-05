@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 export interface AddressRequiredModalProps {
   isOpen: boolean;
   onDismiss: () => void;
+  nextPath?: string;
 }
 
 /**
@@ -21,7 +22,9 @@ export interface AddressRequiredModalProps {
 export function AddressRequiredModal({
   isOpen,
   onDismiss,
+  nextPath = "/app/shipments/new",
 }: AddressRequiredModalProps) {
+  const accountHref = `/app/account?tab=addresses&next=${encodeURIComponent(nextPath)}`;
   return (
     <Modal
       isOpen={isOpen}
@@ -41,7 +44,7 @@ export function AddressRequiredModal({
         >
           Not now
         </Button>
-        <Link href="/app/account?tab=addresses">
+        <Link href={accountHref}>
           <Button
             variant="primary"
             size="md"

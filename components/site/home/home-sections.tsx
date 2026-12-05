@@ -196,7 +196,7 @@ export const HomeCta: FC<SectionProps> = ({ copy, locale }) => (
         </h2>
         <p className="m-0 text-[17px] font-medium leading-[26px] text-navy-fg">{copy.ctaText}</p>
         <div className="flex flex-wrap justify-center gap-3">
-          <LinkButton href="/shipping-estimate" variant="yellow">
+          <LinkButton href={localePath(locale, "/shipping-estimate")} variant="yellow">
             {copy.ctaQuote}
           </LinkButton>
           <LinkButton href={localePath(locale, "/contact")} variant="outlineLight">

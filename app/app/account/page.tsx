@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { getUserInitials } from "@/components/dashboard/sidebar-nav";
 import { useAuthStore } from "@/store/auth-store";
 import { isBusinessAccount } from "@/utils/account-type";
+import { loadPendingQuote } from "@/utils/pending-quote";
 import { cn } from "@/utils/cn";
 
 type AccountTab = "profile" | "addresses" | "billing" | "security";
@@ -44,12 +45,20 @@ export default function AccountPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const [hasPendingQuote, setHasPendingQuote] = React.useState(false);
+
+  React.useEffect(() => {
+    setHasPendingQuote(Boolean(loadPendingQuote()));
+  }, []);
+
   const rawTab = searchParams.get("tab") as AccountTab | null;
   const activeTab: AccountTab =
     rawTab && VALID_TABS.includes(rawTab) ? rawTab : "profile";
 
   const setTab = (next: AccountTab) => {
-    router.replace(`/app/account?tab=${next}`, { scroll: false });
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", next);
+    router.replace(`/app/account?${params.toString()}`, { scroll: false });
   };
 
   if (!user) {
@@ -78,9 +87,37 @@ export default function AccountPage() {
     { id: "security", label: "Security and sessions", icon: ShieldCheck },
   ];
 
+  const rawNext = searchParams.get("next");
+  const safeNext =
+    rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
+      ? rawNext
+      : null;
+
   return (
     <div className="flex flex-col gap-5">
       {!user.is_verified && <VerificationBanner />}
+
+      {user.is_verified && hasAddress && (safeNext || hasPendingQuote) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-blue/30 bg-brand-blue-tint px-5 py-4">
+          <div>
+            <p className="text-sm font-bold text-gray-900">
+              Your account is ready to finish your shipment
+            </p>
+            <p className="text-xs text-gray-600">
+              Your saved quote details are waiting — continue directly to rates and booking.
+            </p>
+          </div>
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() =>
+              router.push(safeNext || "/app/shipments/new?source=quote")
+            }
+          >
+            Continue to shipment
+          </Button>
+        </div>
+      )}
 
       {/* Profile Header */}
       <header className="flex flex-wrap items-center gap-4 p-6 rounded-3xl bg-white border border-gray-200">

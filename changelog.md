@@ -5,6 +5,30 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-04 - OSS VAT & Reverse-Charge invoice display updates
+
+- **Added**: `"OSS"` VAT code and `departureCountry` / `displayLabel` support on `PublicPrice` (`types/shipping.ts`) and `DisplayPrice` (`utils/price.ts` `formatDisplayVatLabel`).
+- **Changed**: replaced hardcoded `23%` VAT labels in `price-summary.tsx`, `tier-selection.tsx`, `booking-sidebar.tsx`, `mobile-booking-bar.tsx`, `InvoiceReceiptView.tsx`, and `InvoiceReceiptNew.tsx` to render dynamic OSS labels (`VAT DE 19% (OSS)`) and Reverse-Charge `np.` + `"Odwrotne obciążenie / Reverse charge"`.
+- Verification: `bunx tsc --noEmit` passes (0 errors).
+
+## [Unreleased] - 2026-12-02 - Full marketing-site Polish localization & instant language switcher
+
+- **Fixed**: language selector in `HeaderRegionMenu` (`components/layout/header-region-menu.tsx`) now persists `mls_lang` cookie (and per-user preference in `localStorage` when signed in) and switches locale immediately on click, matching region/currency behavior without requiring a separate click on Save preferences.
+- **Added**: full Polish (`pl`) translations and `/[lang]/...` localized routes for all remaining marketing pages: `/[lang]/refund-policy`, `/[lang]/terms`, `/[lang]/privacy`, `/[lang]/cookies`, `/[lang]/shipping-estimate` (including `QuoteResults` and `QuoteHowItWorks`), and `/[lang]/track-shipment` (+ `[id]` and `TrackShell`).
+- **Changed**: `proxy.ts` now redirects `/` and unprefixed marketing routes to `/{locale}/...` using the saved `mls_lang` cookie; `LocaleAutoDetect` syncs per-user language preference on login; header, footer, and marketing CTAs stay within `/{locale}/...` so reloads and page transitions never drop back to English.
+- Verification: `bunx tsc --noEmit` and `bun run lint` pass.
+
+## [Unreleased] - 2026-12-02 - Refund policy, gateway availability, duplicate & invoice renewal fixes
+
+**Requires:** `mls-server` public gateway availability endpoint (`GET /api/payments/gateways`) and invoice renewal/duplicate booking fixes.
+
+- **Added**: full 12-section **Cancellations, Refunds and Complaints Policy** page at `/refund-policy` (`app/(marketing)/refund-policy/page.tsx`), linked from the footer legal bar (EN/PL), `/terms` §4 (replacing conflicting placeholder text), checkout summary drawer (`SummaryDrawer`), shipment cancellation card (`ShipmentCancellation`), and About FAQ (EN/PL).
+- **Added**: `getPaymentGateways` (`api/payments/index.ts`) and `usePaymentGateways` (`hooks/payments/use-payment-gateways.ts`) so `SummaryDrawer`, `UpdateShipmentModal`, and `MlsCollectionPanel` only display active payment gateways and auto-select an available option.
+- **Fixed**: shipment update & invoice drawer ID mismatch (`rawData.invoice.id ?? rawData.invoice.invoiceId`) in `app/app/shipments/[id]/page.tsx` and `components/invoice/InvoiceDrawer.tsx`, preventing shipment updates from falling into CREATE mode and creating duplicate shipments/invoices.
+- **Fixed**: synchronous double-submit & redirect-window lock (`submittedRef` + `isRedirecting`) in `app/app/shipments/new/page.tsx` and `components/invoice/UpdateShipmentModal.tsx`.
+- **Fixed**: cache invalidation (`["get-invoice", invoiceId]`, `["get-invoices"]`) and `onUpdateShipment` wiring in `app/app/invoices/[id]/page.tsx`.
+- Verification: `bunx tsc --noEmit` and `bun run lint` pass (0 errors, 0 warnings).
+
 ## [1.60.2] - 2026-12-01 - Manual label download and tracking fixes
 
 **Requires:** `mls-server` authenticated label download endpoint (`GET /api/shipments/:id/label`).

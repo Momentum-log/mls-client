@@ -3,6 +3,7 @@
 import React, { FC } from "react";
 import Link from "next/link";
 import type { SiteCopy } from "@/components/site/copy";
+import { localePath, type SiteLocale } from "@/utils/site-locale";
 import type { ServiceLink } from "./header-services";
 
 interface NavLink {
@@ -12,6 +13,7 @@ interface NavLink {
 
 interface HeaderMobileMenuProps {
   copy: SiteCopy;
+  locale: SiteLocale;
   services: ServiceLink[];
   links: NavLink[];
   account: NavLink;
@@ -21,6 +23,7 @@ interface HeaderMobileMenuProps {
 /** Drop-down navigation under the header below the `lg` breakpoint. */
 const HeaderMobileMenu: FC<HeaderMobileMenuProps> = ({
   copy,
+  locale,
   services,
   links,
   account,
@@ -76,7 +79,7 @@ const HeaderMobileMenu: FC<HeaderMobileMenuProps> = ({
       {account.label}
     </Link>
     <Link
-      href="/shipping-estimate"
+      href={localePath(locale, "/shipping-estimate")}
       onClick={onNavigate}
       className="flex h-12 items-center justify-center rounded-xl bg-brand-blue text-[15px] font-bold text-white no-underline"
     >

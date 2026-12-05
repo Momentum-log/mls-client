@@ -29,6 +29,9 @@ export interface AutocompleteSuggestion {
 
 export interface PlaceDetails {
   street: string;
+  streetNumber?: string;
+  route?: string;
+  hasStreet?: boolean;
   city: string;
   state: string;
   stateCode: string;

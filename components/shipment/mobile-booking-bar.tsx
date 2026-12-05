@@ -100,7 +100,7 @@ export function MobileBookingFooter({
     <div className="lg:hidden fixed inset-x-0 bottom-[68px] z-20 px-4 py-3 bg-white border-t border-gray-200 shadow-lg flex items-center justify-between gap-3">
       <div className="flex flex-col">
         <span className="text-xs font-medium text-gray-500">
-          Total incl. 23% VAT
+          Total (incl. VAT)
         </span>
         <strong className="font-sans text-xl font-extrabold leading-6 text-gray-900 tabular-nums">
           {formatCurrency(totalPrice, currency)}

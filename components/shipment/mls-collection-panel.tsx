@@ -8,6 +8,7 @@ import {
   useRequestCollection,
 } from "@/hooks/shipments/use-fulfillment";
 import { useToast } from "@/hooks/use-toast";
+import { usePaymentGateways } from "@/hooks/payments/use-payment-gateways";
 import { CollectionState } from "@/types/shipping";
 import { formatCurrency } from "@/utils/currency-formatter";
 import { extractApiError } from "@/utils/error-handler";
@@ -66,6 +67,8 @@ export default function MlsCollectionPanel({
     });
   };
 
+  const { stripeAvailable, payuAvailable } = usePaymentGateways();
+
   const handlePay = (selected: "stripe" | "payu") => {
     createLink(selected, {
       onSuccess: (result) => {
@@ -112,29 +115,38 @@ export default function MlsCollectionPanel({
             fee to confirm it.
           </p>
           <div className="flex flex-col sm:flex-row gap-2">
-            <Button
-              variant="primary"
-              size="sm"
-              className="flex-1"
-              onClick={() => handlePay("stripe")}
-              disabled={isCreatingLink}
-            >
-              <FiCreditCard className="mr-2" />
-              {isCreatingLink && gateway === "stripe"
-                ? "Opening checkout..."
-                : "Pay by Card"}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1 bg-white"
-              onClick={() => handlePay("payu")}
-              disabled={isCreatingLink}
-            >
-              {isCreatingLink && gateway === "payu"
-                ? "Opening PayU..."
-                : "Pay with PayU"}
-            </Button>
+            {stripeAvailable && (
+              <Button
+                variant="primary"
+                size="sm"
+                className="flex-1"
+                onClick={() => handlePay("stripe")}
+                disabled={isCreatingLink}
+              >
+                <FiCreditCard className="mr-2" />
+                {isCreatingLink && gateway === "stripe"
+                  ? "Opening checkout..."
+                  : "Pay by Card"}
+              </Button>
+            )}
+            {payuAvailable && (
+              <Button
+                variant={stripeAvailable ? "outline" : "primary"}
+                size="sm"
+                className={stripeAvailable ? "flex-1 bg-white" : "flex-1"}
+                onClick={() => handlePay("payu")}
+                disabled={isCreatingLink}
+              >
+                {isCreatingLink && gateway === "payu"
+                  ? "Opening PayU..."
+                  : "Pay with PayU"}
+              </Button>
+            )}
+            {!stripeAvailable && !payuAvailable && (
+              <p className="text-xs font-medium text-danger-fg">
+                Online payment is currently unavailable. Please contact support.
+              </p>
+            )}
           </div>
         </div>
       ) : collection?.canRequest ? (

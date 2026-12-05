@@ -121,7 +121,7 @@ export function BookingSidebar({
           </span>
         </div>
         <span className="-mt-2 text-xs text-gray-500 text-right">
-          incl. 23% VAT
+          incl. applicable VAT
         </span>
 
         {canReview ? (

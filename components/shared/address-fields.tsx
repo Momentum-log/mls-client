@@ -1,14 +1,22 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useFormikContext } from "formik";
 import {
   useCountries,
   useStates,
   useCities,
 } from "@/hooks/location/use-location";
+import { usePostalLookup } from "@/hooks/location/use-google-places";
+import { useDebounce } from "@/hooks/use-debounce";
 import { Select } from "@/components/ui/select";
-import { FaCity, FaMapLocationDot, FaGlobe, FaMapPin } from "react-icons/fa6";
+import {
+  FaCity,
+  FaMapLocationDot,
+  FaGlobe,
+  FaMapPin,
+  FaMagnifyingGlass,
+} from "react-icons/fa6";
 import { Input } from "@/components/ui/input";
 import { LocationAutocomplete } from "@/components/ui/location-autocomplete";
 import PhoneInput from "@/components/ui/phone-input";
@@ -16,6 +24,11 @@ import PhoneInput from "@/components/ui/phone-input";
 import { PlaceDetails } from "@/types/location";
 import { cn } from "@/utils/cn";
 import { FaEnvelope } from "react-icons/fa6";
+import { useSiteLocale } from "@/hooks/use-site-locale";
+
+const PLUS_CODE_REGEX = /^[A-Z0-9]{4,8}\+[A-Z0-9]{2,3}(?:\s|$)/i;
+const isPlusCode = (val?: string) =>
+  Boolean(val && PLUS_CODE_REGEX.test(val.trim()));
 
 /**
  * The form this sits in: flat, or with the address nested under `prefix`.
@@ -28,6 +41,8 @@ interface AddressFieldsProps {
 }
 
 const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
+  const { locale } = useSiteLocale();
+  const isPl = locale === "pl";
   const { values, setFieldValue, errors, touched, handleBlur } =
     useFormikContext<AddressFormValues>();
 
@@ -66,6 +81,66 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
     stateValue,
   );
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const lastAutoAppliedZipRef = useRef<string>("");
+  const debouncedZip = useDebounce((zipValue || "").trim(), 500);
+  const { data: postalMatch } = usePostalLookup(debouncedZip, countryValue);
+
+  // Auto-fill empty city/state/country once per resolved postal code (never overwrites manual clears)
+  useEffect(() => {
+    if (!postalMatch || !debouncedZip) return;
+    if (
+      countryValue &&
+      postalMatch.countryCode &&
+      postalMatch.countryCode !== countryValue
+    ) {
+      return;
+    }
+    const lookupKey = `${countryValue || ""}:${debouncedZip}`;
+    if (lastAutoAppliedZipRef.current === lookupKey) return;
+    lastAutoAppliedZipRef.current = lookupKey;
+
+    const fieldName = (key: string) => (prefix ? `${prefix}.${key}` : key);
+    if (!countryValue && postalMatch.countryCode) {
+      setFieldValue(fieldName(countryKey), postalMatch.countryCode);
+    }
+    if (!stateValue && postalMatch.stateCode) {
+      setFieldValue(fieldName(stateKey), postalMatch.stateCode);
+    }
+    if (!cityValue && postalMatch.city) {
+      setFieldValue(fieldName(cityKey), postalMatch.city);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postalMatch, debouncedZip, countryValue, prefix, countryKey, stateKey, cityKey, setFieldValue]);
+
+  const hasPostalSuggestionDiff = Boolean(
+    postalMatch &&
+      debouncedZip.length >= 3 &&
+      ((postalMatch.city &&
+        cityValue &&
+        postalMatch.city.toLowerCase() !== cityValue.trim().toLowerCase()) ||
+        (postalMatch.stateCode &&
+          stateValue &&
+          postalMatch.stateCode.toLowerCase() !==
+            stateValue.trim().toLowerCase())),
+  );
+
+  const applyPostalSuggestion = () => {
+    if (!postalMatch) return;
+    if (postalMatch.countryCode) {
+      setFieldValue(getFieldName(countryKey), postalMatch.countryCode);
+    }
+    if (postalMatch.stateCode) {
+      setFieldValue(getFieldName(stateKey), postalMatch.stateCode);
+    }
+    if (postalMatch.city) {
+      setFieldValue(getFieldName(cityKey), postalMatch.city);
+    }
+    if (postalMatch.zip && !isPlusCode(postalMatch.zip)) {
+      setFieldValue(getFieldName(zipKey), postalMatch.zip);
+    }
+  };
+
   // Handlers
   const handleCountryChange = (val: string) => {
     setFieldValue(getFieldName(countryKey), val);
@@ -83,31 +158,35 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
   };
 
   const handlePlaceSelect = (details: PlaceDetails) => {
-    let street = details.street;
-    let city = details.city;
+    const cleanStreet =
+      details.hasStreet !== false &&
+      details.street &&
+      !isPlusCode(details.street)
+        ? details.street.trim()
+        : "";
+    const cleanCity =
+      details.city && !isPlusCode(details.city) ? details.city.trim() : "";
+    const cleanZip =
+      details.zip && !isPlusCode(details.zip) ? details.zip.trim() : "";
 
-    // Fallback if structured data is missing
-    if (!street || !city) {
-      const parts = details.formattedAddress.split(",").map((s) => s.trim());
-      if (!street && parts.length > 0) {
-        street = parts[0];
-      }
-      if (!city && parts.length > 1) {
-        // usually 2nd part has zip and city (e.g. "00-123 Warsaw")
-        const cityPart = parts[1].replace(/[\d-]+/g, "").trim();
-        if (cityPart) {
-          city = cityPart;
-        } else if (parts.length > 2) {
-          city = parts[2].replace(/[\d-]+/g, "").trim();
-        }
-      }
+    // Only populate street when Google returned a real street line; never overwrite
+    // the user's typed street with a city, area, or Plus Code.
+    if (cleanStreet) {
+      setFieldValue(getFieldName(streetKey), cleanStreet);
     }
-
-    setFieldValue(getFieldName(streetKey), street);
-    setFieldValue(getFieldName(cityKey), city);
-    setFieldValue(getFieldName(countryKey), details.countryCode);
-    setFieldValue(getFieldName(stateKey), details.stateCode);
-    setFieldValue(getFieldName(zipKey), details.zip);
+    if (details.countryCode) {
+      setFieldValue(getFieldName(countryKey), details.countryCode);
+    }
+    if (details.stateCode) {
+      setFieldValue(getFieldName(stateKey), details.stateCode);
+    }
+    if (cleanCity) {
+      setFieldValue(getFieldName(cityKey), cleanCity);
+    }
+    if (cleanZip) {
+      setFieldValue(getFieldName(zipKey), cleanZip);
+    }
+    setSearchQuery(details.formattedAddress || "");
   };
 
   // Options
@@ -162,7 +241,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
         <>
           <div className="md:col-span-1">
             <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Email Address
+              {isPl ? "Adres e-mail" : "Email Address"}
             </label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
@@ -175,7 +254,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
                   setFieldValue(getFieldName(emailKey), e.target.value)
                 }
                 onBlur={handleBlur}
-                placeholder="Email address"
+                placeholder={isPl ? "Adres e-mail" : "Email address"}
                 className={cn(
                   "pl-11",
                   emailTouched && emailError ? "border-red-500" : "",
@@ -191,7 +270,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
 
           <div className="md:col-span-1">
             <label className="block text-sm font-semibold text-gray-700 mb-2">
-              Phone Number
+              {isPl ? "Numer telefonu" : "Phone Number"}
             </label>
             <PhoneInput
               value={phoneValue || ""}
@@ -210,20 +289,56 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
         </>
       )}
 
-      {/* Street Address - Full Width */}
+      {/* Quick Address Finder (Autocomplete helper — never clobbers your street line) */}
+      <div className="md:col-span-2">
+        <label className="block text-sm font-semibold text-gray-700 mb-1">
+          {isPl ? "Znajdź adres" : "Find Address"}{" "}
+          <span className="font-normal text-gray-500">
+            {isPl ? "(opcjonalne wyszukiwanie)" : "(optional search)"}
+          </span>
+        </label>
+        <div className="relative">
+          <LocationAutocomplete
+            value={searchQuery}
+            onChange={setSearchQuery}
+            onPlaceSelect={handlePlaceSelect}
+            country={countryValue}
+            placeholder={
+              isPl
+                ? "Wpisz pełny adres lub kod pocztowy, aby uzupełnić pola poniżej"
+                : "Search by full address or postal code to auto-fill fields below"
+            }
+          />
+        </div>
+        <p className="text-xs text-gray-500 mt-1 flex items-center gap-1.5">
+          <FaMagnifyingGlass className="h-3 w-3 shrink-0" />
+          {isPl
+            ? "Podpowiedzi automatycznie uzupełniają kraj, województwo, miasto i kod pocztowy. Zawsze możesz wpisać dokładny adres ulicy poniżej."
+            : "Suggestions fill country, state, city, and postal code automatically. You can always type or edit your exact street line below."}
+        </p>
+      </div>
+
+      {/* Street Address - Plain directly editable input */}
       <div className="md:col-span-2">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          Street Address
+          {isPl ? "Ulica i numer" : "Street Address"}
         </label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
             <FaMapPin className="h-4 w-4" />
           </span>
-          <LocationAutocomplete
+          <Input
+            name={getFieldName(streetKey)}
             value={streetValue || ""}
-            onChange={(val) => setFieldValue(getFieldName(streetKey), val)}
-            onPlaceSelect={handlePlaceSelect}
-            placeholder="Street address"
+            onChange={(e) =>
+              setFieldValue(getFieldName(streetKey), e.target.value)
+            }
+            onBlur={handleBlur}
+            placeholder={
+              isPl
+                ? "Nazwa ulicy oraz numer domu/lokalu"
+                : "House/building number and street name"
+            }
             className={cn(
               "pl-11",
               streetTouched && streetError ? "border-red-500" : "",
@@ -238,13 +353,13 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       {/* Country - Searchable Dropdown */}
       <div className="md:col-span-1">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          Country
+          {isPl ? "Kraj" : "Country"}
         </label>
         <Select
           options={countryOptions}
           value={countryValue || ""}
           onChange={handleCountryChange}
-          placeholder="Country"
+          placeholder={isPl ? "Kraj" : "Country"}
           className={countryTouched && countryError ? "border-red-500" : ""}
           searchable
         />
@@ -258,13 +373,13 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       {/* State/Province - Searchable Dropdown */}
       <div className="md:col-span-1">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          State / Province
+          {isPl ? "Województwo / Region" : "State / Province"}
         </label>
         <Select
           options={stateOptions}
           value={stateValue || ""}
           onChange={handleStateChange}
-          placeholder="State or province"
+          placeholder={isPl ? "Województwo lub region" : "State or province"}
           className={stateTouched && stateError ? "border-red-500" : ""}
           disabled={!countryValue}
           searchable
@@ -280,13 +395,13 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       {/* City - Searchable Dropdown */}
       <div className="md:col-span-1">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          City
+          {isPl ? "Miasto" : "City"}
         </label>
         <Select
           options={cityOptions}
           value={cityValue || ""}
           onChange={handleCityChange}
-          placeholder="City"
+          placeholder={isPl ? "Miasto" : "City"}
           className={cityTouched && cityError ? "border-red-500" : ""}
           disabled={!stateValue}
           searchable
@@ -300,7 +415,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       {/* Postal Code */}
       <div className="md:col-span-1">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          Postal Code
+          {isPl ? "Kod pocztowy" : "Postal Code"}
         </label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
@@ -313,7 +428,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
               setFieldValue(getFieldName(zipKey), e.target.value)
             }
             onBlur={handleBlur}
-            placeholder="Postal code"
+            placeholder={isPl ? "Kod pocztowy" : "Postal code"}
             className={cn(
               "pl-11",
               zipTouched && zipError ? "border-red-500" : "",
@@ -322,6 +437,19 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
         </div>
         {zipTouched && zipError && (
           <p className="text-red-500 text-xs mt-1 font-semibold">{zipError}</p>
+        )}
+        {hasPostalSuggestionDiff && postalMatch && (
+          <button
+            type="button"
+            onClick={applyPostalSuggestion}
+            className="mt-1.5 text-xs text-brand-blue font-semibold hover:underline text-left"
+          >
+            {isPl ? "Kod pocztowy pasuje do " : "Postal code matches "}
+            {[postalMatch.city, postalMatch.stateCode, postalMatch.countryCode]
+              .filter(Boolean)
+              .join(", ")}{" "}
+            {isPl ? "— Zastosuj" : "— Apply"}
+          </button>
         )}
       </div>
     </>

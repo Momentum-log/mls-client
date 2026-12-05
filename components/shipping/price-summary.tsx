@@ -1,7 +1,7 @@
 import React, { FC } from "react";
 import { cn } from "@/utils/cn";
 import { formatCurrency } from "@/utils/currency-formatter";
-import type { DisplayPrice } from "@/utils/price";
+import { formatDisplayVatLabel, type DisplayPrice } from "@/utils/price";
 
 interface PriceSummaryProps {
   price: DisplayPrice;
@@ -21,7 +21,7 @@ const PriceSummary: FC<PriceSummaryProps> = ({ price, tone = "light", className,
   const muted = tone === "dark" ? "text-white/70" : "text-gray-500";
   const strong = tone === "dark" ? "text-white" : "text-gray-900";
   const money = (value: number) => formatCurrency(value, price.currency);
-  const vatLabel = price.vatCode === "23" ? `incl. ${price.ratePercent}% VAT` : "VAT";
+  const vatLabel = formatDisplayVatLabel(price);
 
   return (
     <dl className={cn("m-0 flex flex-col gap-1 text-sm", className)}>

@@ -40,7 +40,7 @@ const IMAGES: Record<ServiceId, ServiceLink["image"]> = {
  * Ship page first (D11).
  */
 const hrefFor = (id: ServiceId, locale: SiteLocale, signedIn: boolean): string => {
-  if (id === "track") return "/track-shipment";
+  if (id === "track") return localePath(locale, "/track-shipment");
   if (id === "ship" && signedIn) return "/app/shipments/new";
   return localePath(locale, `/${id}`);
 };

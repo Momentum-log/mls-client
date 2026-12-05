@@ -16,6 +16,7 @@ interface LocationAutocompleteProps {
   value: string;
   onChange: (value: string) => void;
   onPlaceSelect: (details: PlaceDetails) => void;
+  country?: string;
   placeholder?: string;
   className?: string;
   label?: string;
@@ -27,6 +28,7 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
   value,
   onChange,
   onPlaceSelect,
+  country,
   placeholder = "Enter street address",
   className,
   label,
@@ -51,9 +53,17 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
     setInputValue(value);
   }, [value]);
 
+  const onPlaceSelectRef = useRef(onPlaceSelect);
+  useEffect(() => {
+    onPlaceSelectRef.current = onPlaceSelect;
+  }, [onPlaceSelect]);
+
+  // Only fetch autocomplete suggestions while the dropdown is open to avoid
+  // extra billable Places requests right after selecting an address.
   const { data: suggestions = [], isLoading } = useAutocomplete(
-    debouncedInput,
+    showSuggestions ? debouncedInput : "",
     sessionToken,
+    country,
   );
 
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
@@ -61,12 +71,12 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
 
   useEffect(() => {
     if (placeDetails) {
-      onPlaceSelect(placeDetails);
+      onPlaceSelectRef.current(placeDetails);
       setSelectedPlaceId(null);
       setShowSuggestions(false);
       setSessionToken(uuidv4()); // Refresh token for next session
     }
-  }, [placeDetails, onPlaceSelect]);
+  }, [placeDetails]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVal = e.target.value;
@@ -76,6 +86,7 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
   };
 
   const handleSuggestionClick = (suggestion: AutocompleteSuggestion) => {
+    setShowSuggestions(false);
     setInputValue(suggestion.description);
     onChange(suggestion.description);
     setSelectedPlaceId(suggestion.placeId);

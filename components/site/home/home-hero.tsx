@@ -26,7 +26,9 @@ const HomeHero: FC<HomeHeroProps> = ({ copy, locale }) => (
           {copy.intro}
         </p>
         <div className="hidden flex-wrap gap-3 sm:flex">
-          <LinkButton href="/shipping-estimate">{copy.ctaQuote}</LinkButton>
+          <LinkButton href={localePath(locale, "/shipping-estimate")}>
+            {copy.ctaQuote}
+          </LinkButton>
           <LinkButton href={localePath(locale, "/freight")} variant="outline">
             {copy.ctaFreight}
           </LinkButton>
