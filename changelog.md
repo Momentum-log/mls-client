@@ -5,6 +5,12 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-08 - Shared company legal info on all policy pages
+
+- **Added**: shared `LegalCompanyInfo` component (`components/site/legal-company-info.tsx`) sourced from `SITE_CONTACT` and footer copy (`© {year} Momentum Logistics Services Sp. z o.o.`, registered office address, `KRS · NIP · REGON`, email, telephone, website) in EN and PL.
+- **Changed**: rendered `LegalCompanyInfo` on all localized legal/policy pages (`app/(marketing)/[lang]/terms/page.tsx`, `app/(marketing)/[lang]/privacy/page.tsx`, `app/(marketing)/[lang]/cookies/page.tsx`) and deduplicated the inline company card in `app/(marketing)/[lang]/refund-policy/page.tsx`.
+- Verification: `bunx tsc --noEmit` and `bun run lint` pass (0 errors, 0 warnings).
+
 ## [Unreleased] - 2026-12-04 - OSS VAT & Reverse-Charge invoice display updates
 
 - **Added**: `"OSS"` VAT code and `departureCountry` / `displayLabel` support on `PublicPrice` (`types/shipping.ts`) and `DisplayPrice` (`utils/price.ts` `formatDisplayVatLabel`).

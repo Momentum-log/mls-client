@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import Container from "@/components/shared/container";
+import LegalCompanyInfo from "@/components/site/legal-company-info";
 import {
   resolveLocalePage,
   type LocalePageProps,
@@ -37,42 +38,7 @@ export default async function LocalizedRefundPolicyPage({
                   Niniejsza polityka ma zastosowanie do usług wysyłkowych i
                   transportowych zamawianych w:
                 </p>
-                <div className="bg-gray-50 border border-gray-100 rounded-2xl p-5 space-y-1 text-gray-800">
-                  <p className="font-bold text-gray-900">
-                    Momentum Logistics Services Sp. z o.o.
-                  </p>
-                  <p>
-                    Siedziba: ul. kpt. pilota Żwirki 17, 90-539 Łódź, Polska
-                  </p>
-                  <p>KRS: 0001197173 · NIP: 7272893300 · REGON: 542847107</p>
-                  <p>
-                    E-mail:{" "}
-                    <a
-                      href="mailto:info@momentumlogservices.com"
-                      className="text-brand-blue hover:underline"
-                    >
-                      info@momentumlogservices.com
-                    </a>
-                  </p>
-                  <p>
-                    Telefon:{" "}
-                    <a
-                      href="tel:+48579306288"
-                      className="text-brand-blue hover:underline"
-                    >
-                      +48 579 306 288
-                    </a>
-                  </p>
-                  <p>
-                    Strona internetowa:{" "}
-                    <a
-                      href="https://www.momentumlogservices.com/"
-                      className="text-brand-blue hover:underline"
-                    >
-                      https://www.momentumlogservices.com/
-                    </a>
-                  </p>
-                </div>
+                <LegalCompanyInfo locale={locale} />
                 <p>
                   Momentum świadczy usługi transportowe bezpośrednio oraz za
                   pośrednictwem zewnętrznych partnerów kurierskich i
@@ -528,43 +494,7 @@ export default async function LocalizedRefundPolicyPage({
                   This policy applies to shipment and transport services booked
                   with:
                 </p>
-                <div className="bg-gray-50 border border-gray-100 rounded-2xl p-5 space-y-1 text-gray-800">
-                  <p className="font-bold text-gray-900">
-                    Momentum Logistics Services Sp. z o.o.
-                  </p>
-                  <p>
-                    Registered office: ul. kpt. pilota Żwirki 17, 90-539 Łódź,
-                    Poland
-                  </p>
-                  <p>KRS: 0001197173 · NIP: 7272893300 · REGON: 542847107</p>
-                  <p>
-                    Email:{" "}
-                    <a
-                      href="mailto:info@momentumlogservices.com"
-                      className="text-brand-blue hover:underline"
-                    >
-                      info@momentumlogservices.com
-                    </a>
-                  </p>
-                  <p>
-                    Telephone:{" "}
-                    <a
-                      href="tel:+48579306288"
-                      className="text-brand-blue hover:underline"
-                    >
-                      +48 579 306 288
-                    </a>
-                  </p>
-                  <p>
-                    Website:{" "}
-                    <a
-                      href="https://www.momentumlogservices.com/"
-                      className="text-brand-blue hover:underline"
-                    >
-                      https://www.momentumlogservices.com/
-                    </a>
-                  </p>
-                </div>
+                <LegalCompanyInfo locale={locale} />
                 <p>
                   Momentum provides transport services directly and through
                   external courier and logistics partners. Most shipments are
