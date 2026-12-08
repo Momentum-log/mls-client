@@ -147,6 +147,11 @@ const pl: SiteCopy = {
       addressPlaceholder: "Zacznij wpisywać adres",
       seePrices: "Zobacz ceny",
       pickAddresses: "Wybierz oba adresy z podpowiedzi.",
+      postalCodeLabel: "Kod pocztowy (brak danych z Google)",
+      postalCodePlaceholder: "Wpisz kod pocztowy",
+      postalCodeRequired: "Wpisz brakujący kod pocztowy, aby zobaczyć stawki.",
+      incompleteAddress:
+        "Wybierz dokładniejszy adres ulicy (brak miasta lub stanu/województwa).",
       email: "E-mail",
       emailPlaceholder: "Twój adres e-mail",
       phone: "Telefon",

@@ -148,6 +148,11 @@ const en = {
       addressPlaceholder: "Start typing a street address",
       seePrices: "See prices",
       pickAddresses: "Choose both addresses from the suggestions.",
+      postalCodeLabel: "Postal code (not provided by Google)",
+      postalCodePlaceholder: "Enter postal code",
+      postalCodeRequired: "Enter the missing postal code to get accurate rates.",
+      incompleteAddress:
+        "Please pick a more specific street address (missing city or state).",
       email: "Email",
       emailPlaceholder: "Your email address",
       phone: "Phone",

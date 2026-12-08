@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  isNonPostalCountry,
+  isPlaceholderPostalCode,
+  MAX_STREET_LENGTH,
+} from "@/utils/address-helpers";
 
 // Shared schemas
 export const contactSchema = z.object({
@@ -47,27 +52,74 @@ export const shippingEstimatePayloadSchema = z.object({
   phone: z.string().optional(),
 });
 
+const validateAddressPostalAndState = (
+  addr: {
+    countryCode: string;
+    stateOrProvinceCode?: string;
+    postalCode?: string;
+  },
+  ctx: z.RefinementCtx,
+) => {
+  const country = addr.countryCode.trim().toUpperCase();
+  if (
+    !isNonPostalCountry(country) &&
+    isPlaceholderPostalCode(addr.postalCode)
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["postalCode"],
+      message: "Zip code is required",
+    });
+  }
+  if (
+    (country === "US" || country === "CA") &&
+    !addr.stateOrProvinceCode?.trim()
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["stateOrProvinceCode"],
+      message: "State/Province is required",
+    });
+  }
+};
+
 // The simpler form schema (what the user interacts with)
 export const shippingFormSchema = z.object({
-  pickup: z.object({
-    countryCode: z.string().min(2, "Country is required"),
-    stateOrProvinceCode: z.string().optional(),
-    city: z.string().min(1, "City is required"),
-    postalCode: z.string().min(1, "Zip code is required"),
-    street: z.string().min(1, "Street address is required"),
-    email: z
-      .string()
-      .email("Invalid email address")
-      .min(1, "Email is required"),
-    phoneNumber: z.string().min(1, "Phone number is required"),
-  }),
-  dropoff: z.object({
-    countryCode: z.string().min(2, "Country is required"),
-    stateOrProvinceCode: z.string().optional(),
-    city: z.string().min(1, "City is required"),
-    postalCode: z.string().min(1, "Zip code is required"),
-    street: z.string().min(1, "Street address is required"),
-  }),
+  pickup: z
+    .object({
+      countryCode: z.string().min(2, "Country is required"),
+      stateOrProvinceCode: z.string().optional(),
+      city: z.string().min(1, "City is required"),
+      postalCode: z.string().optional().default(""),
+      street: z
+        .string()
+        .min(1, "Street address is required")
+        .max(
+          MAX_STREET_LENGTH,
+          `Street address cannot exceed ${MAX_STREET_LENGTH} characters`,
+        ),
+      email: z
+        .string()
+        .email("Invalid email address")
+        .min(1, "Email is required"),
+      phoneNumber: z.string().min(1, "Phone number is required"),
+    })
+    .superRefine(validateAddressPostalAndState),
+  dropoff: z
+    .object({
+      countryCode: z.string().min(2, "Country is required"),
+      stateOrProvinceCode: z.string().optional(),
+      city: z.string().min(1, "City is required"),
+      postalCode: z.string().optional().default(""),
+      street: z
+        .string()
+        .min(1, "Street address is required")
+        .max(
+          MAX_STREET_LENGTH,
+          `Street address cannot exceed ${MAX_STREET_LENGTH} characters`,
+        ),
+    })
+    .superRefine(validateAddressPostalAndState),
   globalWeightUnit: z.enum(["KG", "LB"]).default("KG"),
   globalDimUnit: z.enum(["CM", "IN"]).default("CM"),
   packages: z.array(
