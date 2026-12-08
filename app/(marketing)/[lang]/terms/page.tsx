@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import Container from "@/components/shared/container";
+import LegalCompanyInfo from "@/components/site/legal-company-info";
 import {
   resolveLocalePage,
   type LocalePageProps,
@@ -38,6 +39,7 @@ export default async function LocalizedTermsPage({ params }: LocalePageProps) {
                   się z którąkolwiek jego częścią, prosimy o niekorzystanie z
                   naszych usług.
                 </p>
+                <LegalCompanyInfo locale={locale} />
 
                 <h2 className="text-lg font-bold text-gray-900">
                   2. Korzystanie z usług
@@ -174,6 +176,7 @@ export default async function LocalizedTermsPage({ params }: LocalePageProps) {
                   bound by these Terms and Conditions. If you do not agree with
                   any part of these terms, please do not use our services.
                 </p>
+                <LegalCompanyInfo locale={locale} />
 
                 <h2 className="text-lg font-bold text-gray-900">
                   2. Use of Services
