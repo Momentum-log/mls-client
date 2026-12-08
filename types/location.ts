@@ -28,6 +28,7 @@ export interface AutocompleteSuggestion {
 }
 
 export interface PlaceDetails {
+  name?: string;
   street: string;
   streetNumber?: string;
   route?: string;

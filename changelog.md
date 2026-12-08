@@ -5,6 +5,15 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-08 - Address autocomplete, street resolution & postal code guardrails
+
+- **Added**: shared `utils/address-helpers.ts` (`resolveStreetAddress`, `getMissingAddressFields`, `isNonPostalCountry`, `isPlaceholderPostalCode`, `isPlusCode`, `MAX_STREET_LENGTH = 35`) and unit tests (`utils/address-helpers.test.ts`, 14/14 passing).
+- **Changed**: `LocationAutocomplete` (`components/ui/location-autocomplete.tsx`) and `usePlaceDetails` (`hooks/location/use-google-places.ts`, `retry: false`, attempt-keyed query) pass the clicked `AutocompleteSuggestion` alongside `PlaceDetails`, notify parents via `onPendingSelect` on click-to-switch, cancel in-flight selections when typing, release `selectedPlaceId` on non-fetching error for clean retries, and surface loading state via `onLoadingChange` + spinner.
+- **Fixed**: Quick Quote (`components/site/home/booking-panel.tsx`, `components/site/copy/en.ts`, `components/site/copy/pl.ts`, `app/(marketing)/shipping-estimate/utils.ts`) keeps the selected suggestion's description, invalidates prior selection on click-to-switch, resolves street via `description <= 35` -> `details.street` -> `mainText` (paired with DHL-safe `splitStreetLine` on `mls-server`), removes the blind `"00000"` fallback, reveals an inline Postal Code input when Google omits a zip for postal-aware countries, validates missing city / country / US-CA state and all-zero placeholders, clears stale errors on edit, and disables submit while place details load.
+- **Fixed**: Create Shipment & Shipping Estimate (`components/shared/address-fields.tsx`, `components/shipment/address-form.tsx`, `app/(marketing)/shipping-estimate/schema.ts`) remove the Find Address country lock, dispatch per-field Formik updates with post-commit validation so sibling pickup/dropoff sections never clobber each other, gate `usePostalLookup` on settled live zip to prevent 500ms stale overwrites, unlock City whenever Country is selected, show an inline bilingual banner for omitted fields (staying visible on `"00000"`), enforce 35-char street limit on `/shipping-estimate`, and make Postal Code optional for non-postal countries.
+- **Removed**: unused duplicate `useAddressAutocomplete` and `usePlaceDetails` hooks from `hooks/location/use-location.ts`.
+- Verification: `bunx tsc --noEmit`, `bun test utils/address-helpers.test.ts`, and `bun run lint` pass (0 errors).
+
 ## [Unreleased] - 2026-12-08 - Shared company legal info on all policy pages
 
 - **Added**: shared `LegalCompanyInfo` component (`components/site/legal-company-info.tsx`) sourced from `SITE_CONTACT` and footer copy (`© {year} Momentum Logistics Services Sp. z o.o.`, registered office address, `KRS · NIP · REGON`, email, telephone, website) in EN and PL.

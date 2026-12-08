@@ -134,7 +134,7 @@ const toEstimateAddress = (location: EstimateLocationInput): EstimateAddress => 
     countryCode: location.countryCode,
     stateOrProvinceCode: location.stateOrProvinceCode || "",
     city: location.city,
-    postalCode: location.postalCode || "00000",
+    postalCode: location.postalCode?.trim() || "",
     streetLines: location.streetLines || [],
     residential: false,
     ...(contact ? { contact } : {}),
