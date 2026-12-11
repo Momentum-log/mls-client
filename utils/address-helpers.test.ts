@@ -56,10 +56,10 @@ const lekyesDetails: PlaceDetails = {
 };
 
 describe("resolveStreetAddress", () => {
-  it("uses full suggestion description when <= 35 chars (Grill Decision #1)", () => {
+  it("uses the main text when it is the street itself, without city and country", () => {
     assert.equal(
       resolveStreetAddress(lekyesDetails, lekyesSuggestion),
-      "8 Lekyes Road, Ado, Nigeria",
+      "8 Lekyes Road",
     );
 
     const polishSuggestion: AutocompleteSuggestion = {
@@ -83,8 +83,44 @@ describe("resolveStreetAddress", () => {
     };
     assert.equal(
       resolveStreetAddress(polishDetails, polishSuggestion),
-      "Długa 10, Łódź, Poland",
+      "Długa 10",
     );
+  });
+
+  it("uses the main text when it names the parsed street, even without a number", () => {
+    const suggestion: AutocompleteSuggestion = {
+      description: "Piotrkowska, Łódź, Poland",
+      placeId: "pl-2",
+      mainText: "Piotrkowska",
+      secondaryText: "Łódź, Poland",
+    };
+    const details: PlaceDetails = {
+      ...lekyesDetails,
+      street: "Piotrkowska",
+      streetNumber: "",
+      route: "Piotrkowska",
+      hasStreet: true,
+      city: "Łódź",
+      countryCode: "PL",
+    };
+    assert.equal(resolveStreetAddress(details, suggestion), "Piotrkowska");
+  });
+
+  it("skips a main text that is too long and falls back to the parsed street", () => {
+    const suggestion: AutocompleteSuggestion = {
+      description: "Aleja Marszałka Józefa Piłsudskiego 15/23, Łódź, Poland",
+      placeId: "pl-3",
+      mainText: "Aleja Marszałka Józefa Piłsudskiego 15/23",
+      secondaryText: "Łódź, Poland",
+    };
+    const details: PlaceDetails = {
+      ...lekyesDetails,
+      street: "Piłsudskiego 15/23",
+      hasStreet: true,
+      city: "Łódź",
+      countryCode: "PL",
+    };
+    assert.equal(resolveStreetAddress(details, suggestion), "Piłsudskiego 15/23");
   });
 
   it("prefers parsed street when description > 35 chars and street exists", () => {
