@@ -478,7 +478,7 @@ const en = {
       },
       {
         q: "How can I pay?",
-        a: "By card, or with PayU, which is the default for customers in Poland. Prices show in PLN or EUR.",
+        a: "By card through Stripe, which we recommend, or with PayU if you prefer. Prices show in PLN or EUR.",
       },
       {
         q: "Is my shipment insured?",

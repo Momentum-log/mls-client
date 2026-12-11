@@ -44,18 +44,17 @@ export function usePaymentGateways() {
 }
 
 /**
- * Picks the default payment gateway for the current user, currency, and
- * active gateway availability.
+ * Picks the default payment gateway. Stripe is the default and the
+ * recommended choice for every customer and both currencies, PLN included;
+ * PayU stays available for anyone who picks it, and becomes the default only
+ * when Stripe is switched off (MLS checklist #7).
  */
 export function pickDefaultGateway(params: {
-  isPolishUser: boolean;
   isEUR: boolean;
   stripeAvailable: boolean;
   payuAvailable: boolean;
 }): "stripe" | "payu" {
-  const canUsePayu = params.payuAvailable && !params.isEUR;
-  if (params.isPolishUser && canUsePayu) return "payu";
   if (params.stripeAvailable) return "stripe";
-  if (canUsePayu) return "payu";
+  if (params.payuAvailable && !params.isEUR) return "payu";
   return "stripe";
 }

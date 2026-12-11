@@ -484,7 +484,7 @@ const pl: SiteCopy = {
       },
       {
         q: "Jak mogę zapłacić?",
-        a: "Kartą lub przez PayU, które jest domyślne dla klientów w Polsce. Ceny wyświetlamy w PLN lub EUR.",
+        a: "Kartą przez Stripe, który polecamy, lub przez PayU, jeśli wolisz. Ceny wyświetlamy w PLN lub EUR.",
       },
       {
         q: "Czy przesyłka jest ubezpieczona?",

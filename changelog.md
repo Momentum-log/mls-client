@@ -5,6 +5,14 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-11 - Stripe is the default and recommended way to pay, PLN included
+
+- **Changed**: `pickDefaultGateway` (`hooks/payments/use-payment-gateways.ts`) picks Stripe for every customer and both currencies. Before, a customer in Poland paying in PLN defaulted to PayU. PayU is still offered and selectable for PLN, and becomes the default only when Stripe is switched off (MLS checklist #7).
+- **Changed**: the "Recommended" label is always on Stripe, never on PayU, in the new-shipment drawer (`components/shipment/summary-drawer.tsx`) and the update-shipment modal (`components/invoice/UpdateShipmentModal.tsx`). The modal also starts on Stripe instead of PayU for Polish addresses. Removed the unused `isPolishUser` flags.
+- **Changed**: the payment FAQ in `components/site/copy/en.ts` and `pl.ts` no longer says PayU is the default in Poland.
+- Server: no change needed. Stripe Checkout already takes PLN, and the server already defaults to Stripe.
+- Verification: not run here (dependencies not installed in the agent workspace); run `bunx tsc --noEmit` and `bun run lint`.
+
 ## [Unreleased] - 2026-12-11 - Finish a Google address by hand on the home quote
 
 - **Fixed**: Quick Quote (`components/site/home/booking-panel.tsx`) now shows an input for every part Google Places leaves out (city, US/CA state code, postal code), not only the postal code. Before, an address with no city from Google stopped at "pick a more specific address" with no way to type it. New `applyManualParts` in `utils/address-helpers.ts` merges the typed parts; EN and PL labels added in `components/site/copy/en.ts` and `pl.ts`.
