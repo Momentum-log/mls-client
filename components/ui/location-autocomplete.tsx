@@ -15,7 +15,12 @@ import { cn } from "@/utils/cn";
 interface LocationAutocompleteProps {
   value: string;
   onChange: (value: string) => void;
-  onPlaceSelect: (details: PlaceDetails) => void;
+  onPlaceSelect: (
+    details: PlaceDetails,
+    suggestion?: AutocompleteSuggestion,
+  ) => void;
+  onPendingSelect?: () => void;
+  onLoadingChange?: (loading: boolean) => void;
   country?: string;
   placeholder?: string;
   className?: string;
@@ -28,6 +33,8 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
   value,
   onChange,
   onPlaceSelect,
+  onPendingSelect,
+  onLoadingChange,
   country,
   placeholder = "Enter street address",
   className,
@@ -38,6 +45,7 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
   const [inputValue, setInputValue] = useState(value);
   const [sessionToken, setSessionToken] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
   const debouncedInput = useDebounce(inputValue, 300);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -58,6 +66,16 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
     onPlaceSelectRef.current = onPlaceSelect;
   }, [onPlaceSelect]);
 
+  const onPendingSelectRef = useRef(onPendingSelect);
+  useEffect(() => {
+    onPendingSelectRef.current = onPendingSelect;
+  }, [onPendingSelect]);
+
+  const onLoadingChangeRef = useRef(onLoadingChange);
+  useEffect(() => {
+    onLoadingChangeRef.current = onLoadingChange;
+  }, [onLoadingChange]);
+
   // Only fetch autocomplete suggestions while the dropdown is open to avoid
   // extra billable Places requests right after selecting an address.
   const { data: suggestions = [], isLoading } = useAutocomplete(
@@ -67,19 +85,50 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
   );
 
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
-  const { data: placeDetails } = usePlaceDetails(selectedPlaceId, sessionToken);
+  const [selectionAttempt, setSelectionAttempt] = useState(0);
+  const selectedSuggestionRef = useRef<AutocompleteSuggestion | null>(null);
+  const {
+    data: placeDetails,
+    isFetching: isFetchingDetails,
+    isError: isDetailsError,
+  } = usePlaceDetails(selectedPlaceId, sessionToken, selectionAttempt);
+
+  const isResolvingDetails = Boolean(selectedPlaceId) && isFetchingDetails;
 
   useEffect(() => {
-    if (placeDetails) {
-      onPlaceSelectRef.current(placeDetails);
+    onLoadingChangeRef.current?.(isResolvingDetails);
+  }, [isResolvingDetails]);
+
+  useEffect(() => {
+    if (placeDetails && selectedPlaceId) {
+      const suggestion = selectedSuggestionRef.current ?? undefined;
+      selectedSuggestionRef.current = null;
+      setDetailsError(null);
+      onPlaceSelectRef.current(placeDetails, suggestion);
       setSelectedPlaceId(null);
       setShowSuggestions(false);
       setSessionToken(uuidv4()); // Refresh token for next session
     }
-  }, [placeDetails]);
+  }, [placeDetails, selectedPlaceId]);
+
+  // Release selectedPlaceId on error so clicking the same suggestion retries cleanly,
+  // and restore displayed text to parent value when parent did not invalidate it.
+  useEffect(() => {
+    if (isDetailsError && !isFetchingDetails && selectedPlaceId) {
+      selectedSuggestionRef.current = null;
+      setSelectedPlaceId(null);
+      if (!onPendingSelectRef.current) {
+        setInputValue(value);
+      }
+      setDetailsError("Could not load address details. Please select a suggestion again.");
+    }
+  }, [isDetailsError, isFetchingDetails, selectedPlaceId, value]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newVal = e.target.value;
+    selectedSuggestionRef.current = null;
+    setSelectedPlaceId(null);
+    setDetailsError(null);
     setInputValue(newVal);
     onChange(newVal);
     setShowSuggestions(true);
@@ -87,8 +136,11 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
 
   const handleSuggestionClick = (suggestion: AutocompleteSuggestion) => {
     setShowSuggestions(false);
+    setDetailsError(null);
+    onPendingSelectRef.current?.();
+    selectedSuggestionRef.current = suggestion;
     setInputValue(suggestion.description);
-    onChange(suggestion.description);
+    setSelectionAttempt((n) => n + 1);
     setSelectedPlaceId(suggestion.placeId);
   };
 
@@ -106,6 +158,8 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const displayError = (touched && error) || detailsError;
+
   return (
     <div className={cn("relative w-full", className)} ref={containerRef}>
       {label && (
@@ -122,8 +176,18 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
           onChange={handleInputChange}
           onFocus={() => setShowSuggestions(true)}
           placeholder={placeholder}
-          className={cn("pl-11", touched && error ? "border-red-500" : "")}
+          className={cn(
+            "pl-11",
+            isResolvingDetails ? "pr-9" : "",
+            displayError ? "border-red-500" : "",
+          )}
         />
+        {isResolvingDetails && (
+          <span
+            aria-label="Loading address details"
+            className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin rounded-full border-2 border-brand-blue border-t-transparent"
+          />
+        )}
       </div>
 
       {showSuggestions && inputValue.length > 2 && (
@@ -162,8 +226,8 @@ export const LocationAutocomplete: React.FC<LocationAutocompleteProps> = ({
         </div>
       )}
 
-      {touched && error && (
-        <p className="text-red-500 text-xs mt-1 font-semibold">{error}</p>
+      {displayError && (
+        <p className="text-red-500 text-xs mt-1 font-semibold">{displayError}</p>
       )}
     </div>
   );

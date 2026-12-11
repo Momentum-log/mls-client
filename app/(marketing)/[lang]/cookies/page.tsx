@@ -1,5 +1,6 @@
 import React from "react";
 import Container from "@/components/shared/container";
+import LegalCompanyInfo from "@/components/site/legal-company-info";
 import {
   resolveLocalePage,
   type LocalePageProps,
@@ -28,6 +29,7 @@ export default async function LocalizedCookiesPage({
               </p>
 
               <div className="prose prose-gray max-w-none space-y-6 text-gray-700 text-sm leading-relaxed">
+                <LegalCompanyInfo locale={locale} />
                 <h2 className="text-lg font-bold text-gray-900">
                   1. Czym są pliki cookies?
                 </h2>
@@ -124,6 +126,7 @@ export default async function LocalizedCookiesPage({
               </p>
 
               <div className="prose prose-gray max-w-none space-y-6 text-gray-700 text-sm leading-relaxed">
+                <LegalCompanyInfo locale={locale} />
                 <h2 className="text-lg font-bold text-gray-900">
                   1. What Are Cookies?
                 </h2>

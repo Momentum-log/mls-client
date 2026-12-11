@@ -10,11 +10,18 @@ import AddressFields from "@/components/shared/address-fields";
 import { Input } from "@/components/ui/input";
 import PhoneInputComponent from "@/components/ui/phone-input";
 import { useAuthStore } from "@/store/auth-store";
+import {
+  isNonPostalCountry,
+  isPlaceholderPostalCode,
+} from "@/utils/address-helpers";
 
 /**
  * Base Validation Schema using Zod.
  */
-const createAddressSchema = (isStateRequired: boolean) =>
+const createAddressSchema = (
+  isStateRequired: boolean,
+  isPostalRequired: boolean,
+) =>
   z
     .object({
       name: z.string().min(1, "Name is required"),
@@ -24,7 +31,15 @@ const createAddressSchema = (isStateRequired: boolean) =>
         .min(1, "Street address is required")
         .max(35, "Street address cannot exceed 35 characters"),
       city: z.string().min(1, "City is required"),
-      postalCode: z.string().min(1, "Postal code is required"),
+      postalCode: isPostalRequired
+        ? z
+            .string()
+            .trim()
+            .refine(
+              (val) => !isPlaceholderPostalCode(val),
+              "Postal code is required",
+            )
+        : z.string().optional().default(""),
       country: z.string().min(1, "Country is required"),
       stateOrProvinceCode: isStateRequired
         ? z.string().min(1, "State/Province is required")
@@ -73,7 +88,8 @@ export default function AddressForm({
     validate: (values) => {
       const isStateRequired =
         values.country === "US" || values.country === "CA";
-      const schema = createAddressSchema(isStateRequired);
+      const isPostalRequired = !isNonPostalCountry(values.country);
+      const schema = createAddressSchema(isStateRequired, isPostalRequired);
       try {
         schema.parse(values);
         return {};

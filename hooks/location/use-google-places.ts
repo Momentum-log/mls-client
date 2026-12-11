@@ -28,16 +28,19 @@ export const useAutocomplete = (
  * Hook to fetch full place details.
  * @param placeId The unique identifier for a place
  * @param sessiontoken Optional session token (should match autocomplete call)
+ * @param attempt Optional monotonic attempt counter so retries start fresh
  */
 export const usePlaceDetails = (
   placeId: string | null,
   sessiontoken?: string,
+  attempt = 0,
 ) => {
   return useQuery({
-    queryKey: ["locations", "place-details", placeId, sessiontoken],
+    queryKey: ["locations", "place-details", placeId, sessiontoken, attempt],
     queryFn: () => getPlaceDetails(placeId!, sessiontoken),
     enabled: !!placeId,
     staleTime: 1000 * 60 * 60, // 1 hour
+    retry: false,
   });
 };
 

@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import Container from "@/components/shared/container";
+import LegalCompanyInfo from "@/components/site/legal-company-info";
 import {
   resolveLocalePage,
   type LocalePageProps,
@@ -40,6 +41,7 @@ export default async function LocalizedPrivacyPage({
                   wykorzystujemy, udostępniamy i chronimy Twoje dane podczas
                   korzystania z naszej strony i usług.
                 </p>
+                <LegalCompanyInfo locale={locale} />
 
                 <h2 className="text-lg font-bold text-gray-900">
                   2. Jakie dane zbieramy
@@ -162,6 +164,7 @@ export default async function LocalizedPrivacyPage({
                   use, disclose, and safeguard your information when you use our
                   website and services.
                 </p>
+                <LegalCompanyInfo locale={locale} />
 
                 <h2 className="text-lg font-bold text-gray-900">
                   2. Information We Collect

@@ -21,14 +21,19 @@ import { Input } from "@/components/ui/input";
 import { LocationAutocomplete } from "@/components/ui/location-autocomplete";
 import PhoneInput from "@/components/ui/phone-input";
 
-import { PlaceDetails } from "@/types/location";
+import { AutocompleteSuggestion, PlaceDetails } from "@/types/location";
 import { cn } from "@/utils/cn";
 import { FaEnvelope } from "react-icons/fa6";
 import { useSiteLocale } from "@/hooks/use-site-locale";
-
-const PLUS_CODE_REGEX = /^[A-Z0-9]{4,8}\+[A-Z0-9]{2,3}(?:\s|$)/i;
-const isPlusCode = (val?: string) =>
-  Boolean(val && PLUS_CODE_REGEX.test(val.trim()));
+import {
+  getMissingAddressFields,
+  isNonPostalCountry,
+  isPlaceholderPostalCode,
+  isPlusCode,
+  MAX_STREET_LENGTH,
+  resolveStreetAddress,
+  type MissingAddressField,
+} from "@/utils/address-helpers";
 
 /**
  * The form this sits in: flat, or with the address nested under `prefix`.
@@ -43,8 +48,15 @@ interface AddressFieldsProps {
 const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
   const { locale } = useSiteLocale();
   const isPl = locale === "pl";
-  const { values, setFieldValue, errors, touched, handleBlur } =
-    useFormikContext<AddressFormValues>();
+  const {
+    values,
+    setFieldValue,
+    setFieldTouched,
+    validateForm,
+    errors,
+    touched,
+    handleBlur,
+  } = useFormikContext<AddressFormValues>();
 
   // Helper to get field name with optional prefix
   const getFieldName = (name: string) => (prefix ? `${prefix}.${name}` : name);
@@ -54,7 +66,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
   const stateKey = "stateOrProvinceCode";
   const cityKey = "city";
   const zipKey = "postalCode";
-  const streetKey = prefix ? "street" : "street"; // ShippingEstimatePage uses 'street' internally now
+  const streetKey = "street";
   const emailKey = "email";
   const phoneKey = "phoneNumber";
 
@@ -82,13 +94,52 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
   );
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [missingFields, setMissingFields] = useState<MissingAddressField[]>([]);
   const lastAutoAppliedZipRef = useRef<string>("");
-  const debouncedZip = useDebounce((zipValue || "").trim(), 500);
-  const { data: postalMatch } = usePostalLookup(debouncedZip, countryValue);
+  const placeSelectedZipRef = useRef<string>("");
+  const liveZip = (zipValue || "").trim();
+  const debouncedZip = useDebounce(liveZip, 500);
+  const isZipSettled = Boolean(debouncedZip) && debouncedZip === liveZip;
+  const currentZipKey = `${countryValue || ""}:${debouncedZip}`;
+  const skipPostalLookup =
+    !isZipSettled ||
+    isNonPostalCountry(countryValue) ||
+    placeSelectedZipRef.current === currentZipKey;
+  const { data: postalMatch } = usePostalLookup(
+    skipPostalLookup ? "" : debouncedZip,
+    countryValue,
+  );
+
+  const [validateTick, setValidateTick] = useState(0);
+
+  /**
+   * Dispatch per-field reducer updates so sibling AddressFields (pickup + dropoff)
+   * never overwrite each other's Formik state, then validate once after commit
+   * even when patched values match existing values.
+   */
+  const applyAddressPatch = (
+    patch: Record<string, string>,
+    touchedPatch?: Record<string, boolean>,
+  ) => {
+    Object.entries(patch).forEach(([key, val]) => {
+      void setFieldValue(getFieldName(key), val, false);
+    });
+    if (touchedPatch) {
+      Object.entries(touchedPatch).forEach(([key, isTouched]) => {
+        void setFieldTouched(getFieldName(key), isTouched, false);
+      });
+    }
+    setValidateTick((n) => n + 1);
+  };
+
+  useEffect(() => {
+    if (validateTick === 0) return;
+    void validateForm();
+  }, [validateTick, validateForm]);
 
   // Auto-fill empty city/state/country once per resolved postal code (never overwrites manual clears)
   useEffect(() => {
-    if (!postalMatch || !debouncedZip) return;
+    if (!postalMatch || !isZipSettled) return;
     if (
       countryValue &&
       postalMatch.countryCode &&
@@ -100,21 +151,26 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
     if (lastAutoAppliedZipRef.current === lookupKey) return;
     lastAutoAppliedZipRef.current = lookupKey;
 
-    const fieldName = (key: string) => (prefix ? `${prefix}.${key}` : key);
+    const patch: Record<string, string> = {};
     if (!countryValue && postalMatch.countryCode) {
-      setFieldValue(fieldName(countryKey), postalMatch.countryCode);
+      patch[countryKey] = postalMatch.countryCode;
     }
     if (!stateValue && postalMatch.stateCode) {
-      setFieldValue(fieldName(stateKey), postalMatch.stateCode);
+      patch[stateKey] = postalMatch.stateCode;
     }
     if (!cityValue && postalMatch.city) {
-      setFieldValue(fieldName(cityKey), postalMatch.city);
+      patch[cityKey] = postalMatch.city;
+    }
+    if (Object.keys(patch).length > 0) {
+      applyAddressPatch(patch);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [postalMatch, debouncedZip, countryValue, prefix, countryKey, stateKey, cityKey, setFieldValue]);
+  }, [postalMatch, isZipSettled, debouncedZip, countryValue, prefix, countryKey, stateKey, cityKey]);
 
   const hasPostalSuggestionDiff = Boolean(
-    postalMatch &&
+    isZipSettled &&
+      !skipPostalLookup &&
+      postalMatch &&
       debouncedZip.length >= 3 &&
       ((postalMatch.city &&
         cityValue &&
@@ -127,67 +183,118 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
 
   const applyPostalSuggestion = () => {
     if (!postalMatch) return;
+    const patch: Record<string, string> = {};
     if (postalMatch.countryCode) {
-      setFieldValue(getFieldName(countryKey), postalMatch.countryCode);
+      patch[countryKey] = postalMatch.countryCode;
     }
     if (postalMatch.stateCode) {
-      setFieldValue(getFieldName(stateKey), postalMatch.stateCode);
+      patch[stateKey] = postalMatch.stateCode;
     }
     if (postalMatch.city) {
-      setFieldValue(getFieldName(cityKey), postalMatch.city);
+      patch[cityKey] = postalMatch.city;
     }
     if (postalMatch.zip && !isPlusCode(postalMatch.zip)) {
-      setFieldValue(getFieldName(zipKey), postalMatch.zip);
+      patch[zipKey] = postalMatch.zip;
+    }
+    if (Object.keys(patch).length > 0) {
+      applyAddressPatch(patch);
     }
   };
 
   // Handlers
   const handleCountryChange = (val: string) => {
-    setFieldValue(getFieldName(countryKey), val);
-    setFieldValue(getFieldName(stateKey), "");
-    setFieldValue(getFieldName(cityKey), "");
+    setSearchQuery("");
+    setMissingFields([]);
+    placeSelectedZipRef.current = "";
+    lastAutoAppliedZipRef.current = "";
+    applyAddressPatch(
+      {
+        [countryKey]: val,
+        [stateKey]: "",
+        [cityKey]: "",
+        [zipKey]: "",
+      },
+      {
+        [stateKey]: false,
+        [cityKey]: false,
+        [zipKey]: false,
+      },
+    );
   };
 
   const handleStateChange = (val: string) => {
-    setFieldValue(getFieldName(stateKey), val);
-    setFieldValue(getFieldName(cityKey), "");
+    applyAddressPatch({
+      [stateKey]: val,
+      [cityKey]: "",
+    });
   };
 
   const handleCityChange = (val: string) => {
     setFieldValue(getFieldName(cityKey), val);
   };
 
-  const handlePlaceSelect = (details: PlaceDetails) => {
-    const cleanStreet =
-      details.hasStreet !== false &&
-      details.street &&
-      !isPlusCode(details.street)
-        ? details.street.trim()
-        : "";
+  const handlePlaceSelect = (
+    details: PlaceDetails,
+    suggestion?: AutocompleteSuggestion,
+  ) => {
+    const resolvedStreet = resolveStreetAddress(details, suggestion);
     const cleanCity =
       details.city && !isPlusCode(details.city) ? details.city.trim() : "";
     const cleanZip =
       details.zip && !isPlusCode(details.zip) ? details.zip.trim() : "";
+    const cleanState = details.stateCode?.trim() || "";
+    const cleanCountry = details.countryCode?.trim() || "";
 
-    // Only populate street when Google returned a real street line; never overwrite
-    // the user's typed street with a city, area, or Plus Code.
-    if (cleanStreet) {
-      setFieldValue(getFieldName(streetKey), cleanStreet);
-    }
-    if (details.countryCode) {
-      setFieldValue(getFieldName(countryKey), details.countryCode);
-    }
-    if (details.stateCode) {
-      setFieldValue(getFieldName(stateKey), details.stateCode);
-    }
-    if (cleanCity) {
-      setFieldValue(getFieldName(cityKey), cleanCity);
-    }
-    if (cleanZip) {
-      setFieldValue(getFieldName(zipKey), cleanZip);
-    }
-    setSearchQuery(details.formattedAddress || "");
+    // Suppress the redundant 500ms postal lookup for the zip just returned by Place Details.
+    const nextCountry = cleanCountry || countryValue || "";
+    const zipKeyToken = cleanZip ? `${nextCountry}:${cleanZip}` : "";
+    lastAutoAppliedZipRef.current = zipKeyToken;
+    placeSelectedZipRef.current = zipKeyToken;
+
+    const missing = getMissingAddressFields(details, resolvedStreet);
+    setMissingFields(missing);
+
+    // Keep the user's selected suggestion visible in the search input.
+    setSearchQuery(suggestion?.description || details.formattedAddress || "");
+
+    applyAddressPatch(
+      {
+        [countryKey]: nextCountry,
+        [stateKey]: cleanState,
+        [cityKey]: cleanCity,
+        [zipKey]: cleanZip,
+        [streetKey]: resolvedStreet,
+      },
+      {
+        [countryKey]: Boolean(!nextCountry),
+        [streetKey]:
+          resolvedStreet.length > MAX_STREET_LENGTH ||
+          missing.includes("street"),
+        [cityKey]: missing.includes("city"),
+        [stateKey]: missing.includes("state"),
+        [zipKey]: missing.includes("postalCode"),
+      },
+    );
   };
+
+  const stillMissingFields = missingFields.filter((field) => {
+    if (field === "street") return !streetValue?.trim();
+    if (field === "city") return !cityValue?.trim();
+    if (field === "state") return !stateValue?.trim();
+    if (field === "postalCode") {
+      return !isNonPostalCountry(countryValue) && isPlaceholderPostalCode(zipValue);
+    }
+    return false;
+  });
+
+  const missingFieldLabels: Record<MissingAddressField, string> = {
+    street: isPl ? "ulica i numer" : "street address",
+    city: isPl ? "miasto" : "city",
+    state: isPl ? "województwo / region" : "state / province",
+    postalCode: isPl ? "kod pocztowy" : "postal code",
+  };
+
+  const postalOptional = isNonPostalCountry(countryValue);
 
   // Options
   const countryOptions = countries.map((c) => ({
@@ -302,7 +409,6 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
             value={searchQuery}
             onChange={setSearchQuery}
             onPlaceSelect={handlePlaceSelect}
-            country={countryValue}
             placeholder={
               isPl
                 ? "Wpisz pełny adres lub kod pocztowy, aby uzupełnić pola poniżej"
@@ -316,6 +422,16 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
             ? "Podpowiedzi automatycznie uzupełniają kraj, województwo, miasto i kod pocztowy. Zawsze możesz wpisać dokładny adres ulicy poniżej."
             : "Suggestions fill country, state, city, and postal code automatically. You can always type or edit your exact street line below."}
         </p>
+        {stillMissingFields.length > 0 && (
+          <p
+            role="status"
+            className="mt-2 rounded-lg bg-warning-bg px-3 py-2 text-xs font-medium text-warning-fg"
+          >
+            {isPl
+              ? `Google nie zwrócił wszystkich danych (${stillMissingFields.map((f) => missingFieldLabels[f]).join(", ")}). Uzupełnij je poniżej.`
+              : `Google didn't return all details (${stillMissingFields.map((f) => missingFieldLabels[f]).join(", ")}). Please fill them in below.`}
+          </p>
+        )}
       </div>
 
       {/* Street Address - Plain directly editable input */}
@@ -403,7 +519,7 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
           onChange={handleCityChange}
           placeholder={isPl ? "Miasto" : "City"}
           className={cityTouched && cityError ? "border-red-500" : ""}
-          disabled={!stateValue}
+          disabled={!countryValue}
           searchable
           allowCustom
         />
@@ -416,6 +532,11 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
       <div className="md:col-span-1">
         <label className="block text-sm font-semibold text-gray-700 mb-2">
           {isPl ? "Kod pocztowy" : "Postal Code"}
+          {postalOptional && (
+            <span className="ml-1 font-normal text-gray-500">
+              {isPl ? "(opcjonalny)" : "(optional)"}
+            </span>
+          )}
         </label>
         <div className="relative">
           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
@@ -424,9 +545,10 @@ const AddressFields: React.FC<AddressFieldsProps> = ({ prefix }) => {
           <Input
             name={getFieldName(zipKey)}
             value={zipValue || ""}
-            onChange={(e) =>
-              setFieldValue(getFieldName(zipKey), e.target.value)
-            }
+            onChange={(e) => {
+              placeSelectedZipRef.current = "";
+              setFieldValue(getFieldName(zipKey), e.target.value);
+            }}
             onBlur={handleBlur}
             placeholder={isPl ? "Kod pocztowy" : "Postal code"}
             className={cn(

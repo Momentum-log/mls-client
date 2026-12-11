@@ -19,9 +19,14 @@ import {
   transformShippingData,
 } from "@/app/(marketing)/shipping-estimate/utils";
 import CurrencyToggle from "@/components/shipping/currency-toggle";
-import type { PlaceDetails } from "@/types/location";
+import type { AutocompleteSuggestion, PlaceDetails } from "@/types/location";
 import type { SiteCopy } from "@/components/site/copy";
 import { localePath, type SiteLocale } from "@/utils/site-locale";
+import {
+  isNonPostalCountry,
+  isPlaceholderPostalCode,
+  resolveStreetAddress,
+} from "@/utils/address-helpers";
 
 const PRESETS = [
   { id: "envelope", dims: { length: 35, width: 25, height: 2 }, weight: 0.5 },
@@ -58,38 +63,95 @@ type Tab = "quote" | "track";
 /** Shortest plausible international number, in digits without the `+`. */
 const MIN_PHONE_DIGITS = 7;
 
-/** Address as the quote API wants it; the visitor only ever sees the street. */
+/** Address as the quote API wants it. */
 const toLocation = (place: PlaceDetails) => ({
   countryCode: place.countryCode,
   stateOrProvinceCode: place.stateCode,
   city: place.city,
-  postalCode: place.zip,
+  postalCode: place.zip?.trim() || "",
   streetLines: [place.street || place.formattedAddress],
 });
 
 interface AddressFieldProps {
   label: string;
   placeholder: string;
+  postalLabel: string;
+  postalPlaceholder: string;
   onSelect: (place: PlaceDetails | null) => void;
+  onLoadingChange?: (loading: boolean) => void;
 }
 
-/** Google Places field that shows the street and hands the full place upward. */
-const AddressField: FC<AddressFieldProps> = ({ label, placeholder, onSelect }) => {
+/**
+ * Google Places field that keeps the user's selected suggestion visible,
+ * resolves the street line, and reveals an inline postal input if Google
+ * omitted the postal code for a postal-aware country.
+ */
+const AddressField: FC<AddressFieldProps> = ({
+  label,
+  placeholder,
+  postalLabel,
+  postalPlaceholder,
+  onSelect,
+  onLoadingChange,
+}) => {
   const [text, setText] = useState("");
+  const [selectedPlace, setSelectedPlace] = useState<PlaceDetails | null>(null);
+  const [promptPostal, setPromptPostal] = useState(false);
+  const [manualPostal, setManualPostal] = useState("");
+
   return (
-    <LocationAutocomplete
-      label={label}
-      placeholder={placeholder}
-      value={text}
-      onChange={(value) => {
-        setText(value);
-        onSelect(null); // typed text no longer matches the chosen place
-      }}
-      onPlaceSelect={(place) => {
-        setText(place.street || place.formattedAddress);
-        onSelect(place);
-      }}
-    />
+    <div className="flex flex-col gap-2">
+      <LocationAutocomplete
+        label={label}
+        placeholder={placeholder}
+        value={text}
+        onLoadingChange={onLoadingChange}
+        onPendingSelect={() => {
+          setSelectedPlace(null);
+          setPromptPostal(false);
+          setManualPostal("");
+          onSelect(null);
+        }}
+        onChange={(value) => {
+          setText(value);
+          setSelectedPlace(null);
+          setPromptPostal(false);
+          setManualPostal("");
+          onSelect(null); // typed text no longer matches the chosen place
+        }}
+        onPlaceSelect={(place: PlaceDetails, suggestion?: AutocompleteSuggestion) => {
+          const displayLabel = suggestion?.description || place.formattedAddress;
+          const resolvedStreet = resolveStreetAddress(place, suggestion);
+          const enriched: PlaceDetails = {
+            ...place,
+            street: resolvedStreet || place.street,
+          };
+          const needsZip =
+            isPlaceholderPostalCode(enriched.zip) &&
+            !isNonPostalCountry(enriched.countryCode);
+
+          setText(displayLabel);
+          setSelectedPlace(enriched);
+          setPromptPostal(needsZip);
+          setManualPostal(needsZip ? "" : enriched.zip?.trim() || "");
+          onSelect(enriched);
+        }}
+      />
+      {promptPostal && selectedPlace && (
+        <Input
+          label={postalLabel}
+          placeholder={postalPlaceholder}
+          value={manualPostal}
+          onChange={(e) => {
+            const zip = e.target.value;
+            setManualPostal(zip);
+            const updated: PlaceDetails = { ...selectedPlace, zip: zip.trim() };
+            setSelectedPlace(updated);
+            onSelect(updated);
+          }}
+        />
+      )}
+    </div>
   );
 };
 
@@ -111,6 +173,8 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
   const [tab, setTab] = useState<Tab>("quote");
   const [pickup, setPickup] = useState<PlaceDetails | null>(null);
   const [dropoff, setDropoff] = useState<PlaceDetails | null>(null);
+  const [pickupLoading, setPickupLoading] = useState(false);
+  const [dropoffLoading, setDropoffLoading] = useState(false);
   const [preset, setPreset] = useState<PresetId>("small");
   const [custom, setCustom] = useState<CustomSize>(EMPTY_CUSTOM);
   // Guest estimates need a contact; signed-in customers start with their own.
@@ -125,6 +189,26 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
     event.preventDefault();
     if (!pickup || !dropoff) {
       setError(copy.pickAddresses);
+      return;
+    }
+    const isPlaceIncomplete = (place: PlaceDetails): boolean => {
+      const cc = place.countryCode?.trim().toUpperCase() || "";
+      if (!cc || !place.city?.trim()) return true;
+      if ((cc === "US" || cc === "CA") && !place.stateCode?.trim()) return true;
+      return false;
+    };
+    if (isPlaceIncomplete(pickup) || isPlaceIncomplete(dropoff)) {
+      setError(copy.incompleteAddress);
+      return;
+    }
+    const pickupMissingZip =
+      isPlaceholderPostalCode(pickup.zip) &&
+      !isNonPostalCountry(pickup.countryCode);
+    const dropoffMissingZip =
+      isPlaceholderPostalCode(dropoff.zip) &&
+      !isNonPostalCountry(dropoff.countryCode);
+    if (pickupMissingZip || dropoffMissingZip) {
+      setError(copy.postalCodeRequired);
       return;
     }
     if (phone.replace(/\D/g, "").length < MIN_PHONE_DIGITS) {
@@ -186,9 +270,10 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
     if (id) router.push(localePath(locale, `/track-shipment/${encodeURIComponent(id)}`));
   };
 
-  /** A changed input makes the shown prices stale. */
+  /** A changed input makes the shown prices and validation error stale. */
   const changed = (apply: () => void) => (): void => {
     apply();
+    setError(null);
     reset();
   };
 
@@ -229,15 +314,21 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
       {tab === "quote" ? (
         <>
           <form onSubmit={seePrices} className="flex flex-col gap-[18px]">
-            <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
               <AddressField
                 label={copy.pickup}
                 placeholder={copy.addressPlaceholder}
+                postalLabel={copy.postalCodeLabel}
+                postalPlaceholder={copy.postalCodePlaceholder}
+                onLoadingChange={setPickupLoading}
                 onSelect={(place) => changed(() => setPickup(place))()}
               />
               <AddressField
                 label={copy.dropoff}
                 placeholder={copy.addressPlaceholder}
+                postalLabel={copy.postalCodeLabel}
+                postalPlaceholder={copy.postalCodePlaceholder}
+                onLoadingChange={setDropoffLoading}
                 onSelect={(place) => changed(() => setDropoff(place))()}
               />
             </div>
@@ -249,17 +340,27 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
                 autoComplete="email"
                 placeholder={copy.emailPlaceholder}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError(null);
+                }}
               />
               <div>
                 <label htmlFor="quick-quote-phone" className="mb-2 block text-sm font-semibold text-gray-700">
                   {copy.phone}
                 </label>
-                <PhoneInput id="quick-quote-phone" value={phone} onChange={(value) => setPhone(value)} />
+                <PhoneInput
+                  id="quick-quote-phone"
+                  value={phone}
+                  onChange={(value) => {
+                    setPhone(value);
+                    setError(null);
+                  }}
+                />
               </div>
               <button
                 type="submit"
-                disabled={isPending}
+                disabled={isPending || pickupLoading || dropoffLoading}
                 className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-blue px-6 text-base font-bold text-white hover:bg-brand-yellow hover:text-foreground hover:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] focus-visible:outline-none focus-visible:shadow-[0_0_0_3px_var(--color-white,#ffffff),0_0_0_5px_var(--color-brand-blue,#005db1)] active:scale-[0.98] transition-all duration-200 cursor-pointer disabled:opacity-60"
               >
                 {copy.seePrices}
@@ -384,7 +485,7 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
                 pickup && dropoff
                   ? {
                       pickup: {
-                        street: pickup.street || "",
+                        street: pickup.street || pickup.formattedAddress || "",
                         city: pickup.city || "",
                         postalCode: pickup.zip || "",
                         country: pickup.countryCode || "",
@@ -392,7 +493,7 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
                         phone: phone || "",
                       },
                       dropoff: {
-                        street: dropoff.street || "",
+                        street: dropoff.street || dropoff.formattedAddress || "",
                         city: dropoff.city || "",
                         postalCode: dropoff.zip || "",
                         country: dropoff.countryCode || "",
