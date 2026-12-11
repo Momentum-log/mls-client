@@ -106,12 +106,30 @@ export function isPlaceholderPostalCode(postalCode?: string | null): boolean {
 }
 
 /**
+ * Whether the suggestion's main text is itself the street line: it carries a
+ * house number, or it names the street Google parsed. A business or landmark
+ * name ("Blue Tower") is not.
+ */
+function mainTextIsStreet(mainText: string, details: PlaceDetails): boolean {
+  if (/\d/.test(mainText)) return true;
+  const route = details.route?.trim().toLowerCase();
+  return Boolean(route && mainText.toLowerCase().includes(route));
+}
+
+/**
  * Resolves the street address line from Google Place Details and the selected
- * autocomplete suggestion:
- * 1. Full suggestion `description` when `<= 35` characters (and not a Plus Code).
- * 2. Valid parsed street (`street_number` + `route`).
- * 3. Suggestion `mainText` (or `details.name`) — kept intact even if `> 35` chars
- *    so validation prompts the user to trim it rather than silently cutting it.
+ * autocomplete suggestion, picking whichever reads as a street and fits the
+ * carriers' 35-character limit:
+ * 1. Suggestion `mainText` when it is the street itself ("Długa 10") and fits.
+ *    City and country already have their own fields, so the street field
+ *    should not repeat them.
+ * 2. Full suggestion `description` when it fits, for places whose main text is
+ *    a name rather than a street ("Blue Tower, Ikeja, Nigeria").
+ * 3. Valid parsed street (`street_number` + `route`).
+ * 4. Suggestion `mainText` (or `details.name`), kept intact even if `> 35`
+ *    chars so validation prompts the user to trim it rather than silently
+ *    cutting it.
+ * Plus Codes are never used.
  *
  * @param details - Resolved Google Place Details
  * @param suggestion - Autocomplete suggestion the user clicked
@@ -121,30 +139,31 @@ export function resolveStreetAddress(
   details: PlaceDetails,
   suggestion?: AutocompleteSuggestion | null,
 ): string {
+  const usable = (value: string): boolean => Boolean(value) && !isPlusCode(value);
+  const fits = (value: string): boolean => value.length <= MAX_STREET_LENGTH;
+
+  const mainText = suggestion?.mainText?.trim() || "";
+  if (usable(mainText) && fits(mainText) && mainTextIsStreet(mainText, details)) {
+    return mainText;
+  }
+
   const description = suggestion?.description?.trim() || "";
-  if (
-    description &&
-    !isPlusCode(description) &&
-    description.length <= MAX_STREET_LENGTH
-  ) {
+  if (usable(description) && fits(description)) {
     return description;
   }
 
   const parsedStreet =
-    details.hasStreet !== false && details.street && !isPlusCode(details.street)
-      ? details.street.trim()
-      : "";
-  if (parsedStreet) {
+    details.hasStreet !== false && details.street ? details.street.trim() : "";
+  if (usable(parsedStreet)) {
     return parsedStreet;
   }
 
-  const mainText = suggestion?.mainText?.trim() || "";
-  if (mainText && !isPlusCode(mainText)) {
+  if (usable(mainText)) {
     return mainText;
   }
 
   const placeName = details.name?.trim() || "";
-  if (placeName && !isPlusCode(placeName)) {
+  if (usable(placeName)) {
     return placeName;
   }
 
