@@ -324,8 +324,12 @@ export interface Rate {
   breakdown?: LegacyPriceBreakdown;
 }
 
-/** The three tier keys the server may return, in the order they should render. */
-export const TIER_KEYS = ["fastest", "balanced", "economy"] as const;
+/**
+ * The three tier keys the server may return, in the order they should render:
+ * Express (fastest), Economy (best price for the speed), Ground (cheapest).
+ * Each carries an admin-set delivery window (MLS checklist #5).
+ */
+export const TIER_KEYS = ["express", "economy", "ground"] as const;
 
 export type TierKey = (typeof TIER_KEYS)[number];
 
@@ -344,7 +348,7 @@ export interface ShippingTier {
    * infer anything from it.
    */
   routingRef: string;
-  label: "Fastest" | "Balanced" | "Economy";
+  label: "Express" | "Economy" | "Ground";
   /** Net amount; only while the server sends its older fields. */
   actualPrice?: number;
   /** The all-inclusive price for the whole journey. */
