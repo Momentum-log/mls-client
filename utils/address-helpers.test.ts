@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyManualParts,
   getMissingAddressFields,
   isNonPostalCountry,
   isPlaceholderPostalCode,
@@ -295,5 +296,54 @@ describe("shippingFormSchema", () => {
         true,
       );
     }
+  });
+});
+
+describe("applyManualParts", () => {
+  const gdansk: PlaceDetails = {
+    name: "Długa 1",
+    street: "Długa 1",
+    hasStreet: true,
+    city: "",
+    state: "Pomeranian Voivodeship",
+    stateCode: "PM",
+    country: "Poland",
+    countryCode: "PL",
+    zip: "",
+    formattedAddress: "Długa 1, Poland",
+  };
+
+  it("fills only the parts Google left out with what the user typed", () => {
+    const parts = getMissingAddressFields(gdansk, gdansk.street).filter(
+      (part) => part !== "street",
+    ) as ("city" | "state" | "postalCode")[];
+    assert.deepEqual(parts, ["city", "postalCode"]);
+
+    const filled = applyManualParts(gdansk, parts, {
+      city: " Gdańsk ",
+      state: "XX",
+      postalCode: " 80-831 ",
+    });
+    assert.equal(filled.city, "Gdańsk");
+    assert.equal(filled.zip, "80-831");
+    assert.equal(filled.stateCode, "PM", "keeps the state Google returned");
+    assert.deepEqual(getMissingAddressFields(filled, filled.street), []);
+  });
+
+  it("upper-cases a typed US state code", () => {
+    const austin: PlaceDetails = {
+      ...gdansk,
+      city: "Austin",
+      stateCode: "",
+      countryCode: "US",
+      zip: "78701",
+    };
+    const filled = applyManualParts(austin, ["state"], {
+      city: "",
+      state: "tx",
+      postalCode: "",
+    });
+    assert.equal(filled.stateCode, "TX");
+    assert.equal(filled.city, "Austin");
   });
 });

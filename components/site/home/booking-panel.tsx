@@ -23,9 +23,12 @@ import type { AutocompleteSuggestion, PlaceDetails } from "@/types/location";
 import type { SiteCopy } from "@/components/site/copy";
 import { localePath, type SiteLocale } from "@/utils/site-locale";
 import {
+  applyManualParts,
+  getMissingAddressFields,
   isNonPostalCountry,
   isPlaceholderPostalCode,
   resolveStreetAddress,
+  type MissingAddressField,
 } from "@/utils/address-helpers";
 
 const PRESETS = [
@@ -72,32 +75,75 @@ const toLocation = (place: PlaceDetails) => ({
   streetLines: [place.street || place.formattedAddress],
 });
 
+/** Address parts Google can leave out that the panel lets the user type. */
+type ManualPart = Exclude<MissingAddressField, "street">;
+
+const EMPTY_MANUAL: Record<ManualPart, string> = {
+  city: "",
+  state: "",
+  postalCode: "",
+};
+
 interface AddressFieldProps {
   label: string;
   placeholder: string;
-  postalLabel: string;
-  postalPlaceholder: string;
+  copy: Pick<
+    SiteCopy["home"]["panel"],
+    | "postalCodeLabel"
+    | "postalCodePlaceholder"
+    | "cityLabel"
+    | "cityPlaceholder"
+    | "stateLabel"
+    | "statePlaceholder"
+  >;
   onSelect: (place: PlaceDetails | null) => void;
   onLoadingChange?: (loading: boolean) => void;
 }
 
 /**
  * Google Places field that keeps the user's selected suggestion visible,
- * resolves the street line, and reveals an inline postal input if Google
- * omitted the postal code for a postal-aware country.
+ * resolves the street line, and reveals an inline input for each part Google
+ * omitted (city, US/CA state, postal code), so the user can always finish the
+ * address by hand instead of being stuck on a "pick another address" error.
  */
 const AddressField: FC<AddressFieldProps> = ({
   label,
   placeholder,
-  postalLabel,
-  postalPlaceholder,
+  copy,
   onSelect,
   onLoadingChange,
 }) => {
   const [text, setText] = useState("");
   const [selectedPlace, setSelectedPlace] = useState<PlaceDetails | null>(null);
-  const [promptPostal, setPromptPostal] = useState(false);
-  const [manualPostal, setManualPostal] = useState("");
+  const [missing, setMissing] = useState<ManualPart[]>([]);
+  const [manual, setManual] = useState(EMPTY_MANUAL);
+
+  const clearSelection = (): void => {
+    setSelectedPlace(null);
+    setMissing([]);
+    setManual(EMPTY_MANUAL);
+    onSelect(null);
+  };
+
+  const updateManual = (part: ManualPart, value: string): void => {
+    if (!selectedPlace) return;
+    const next = { ...manual, [part]: value };
+    setManual(next);
+    const updated = applyManualParts(selectedPlace, missing, next);
+    onSelect(updated);
+  };
+
+  const manualFields: Record<
+    ManualPart,
+    { label: string; placeholder: string }
+  > = {
+    city: { label: copy.cityLabel, placeholder: copy.cityPlaceholder },
+    state: { label: copy.stateLabel, placeholder: copy.statePlaceholder },
+    postalCode: {
+      label: copy.postalCodeLabel,
+      placeholder: copy.postalCodePlaceholder,
+    },
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -106,18 +152,10 @@ const AddressField: FC<AddressFieldProps> = ({
         placeholder={placeholder}
         value={text}
         onLoadingChange={onLoadingChange}
-        onPendingSelect={() => {
-          setSelectedPlace(null);
-          setPromptPostal(false);
-          setManualPostal("");
-          onSelect(null);
-        }}
+        onPendingSelect={clearSelection}
         onChange={(value) => {
           setText(value);
-          setSelectedPlace(null);
-          setPromptPostal(false);
-          setManualPostal("");
-          onSelect(null); // typed text no longer matches the chosen place
+          clearSelection(); // typed text no longer matches the chosen place
         }}
         onPlaceSelect={(place: PlaceDetails, suggestion?: AutocompleteSuggestion) => {
           const displayLabel = suggestion?.description || place.formattedAddress;
@@ -126,31 +164,27 @@ const AddressField: FC<AddressFieldProps> = ({
             ...place,
             street: resolvedStreet || place.street,
           };
-          const needsZip =
-            isPlaceholderPostalCode(enriched.zip) &&
-            !isNonPostalCountry(enriched.countryCode);
+          const parts = getMissingAddressFields(enriched, enriched.street).filter(
+            (part): part is ManualPart => part !== "street",
+          );
 
           setText(displayLabel);
           setSelectedPlace(enriched);
-          setPromptPostal(needsZip);
-          setManualPostal(needsZip ? "" : enriched.zip?.trim() || "");
-          onSelect(enriched);
+          setMissing(parts);
+          setManual(EMPTY_MANUAL);
+          onSelect(applyManualParts(enriched, parts, EMPTY_MANUAL));
         }}
       />
-      {promptPostal && selectedPlace && (
-        <Input
-          label={postalLabel}
-          placeholder={postalPlaceholder}
-          value={manualPostal}
-          onChange={(e) => {
-            const zip = e.target.value;
-            setManualPostal(zip);
-            const updated: PlaceDetails = { ...selectedPlace, zip: zip.trim() };
-            setSelectedPlace(updated);
-            onSelect(updated);
-          }}
-        />
-      )}
+      {selectedPlace &&
+        missing.map((part) => (
+          <Input
+            key={part}
+            label={manualFields[part].label}
+            placeholder={manualFields[part].placeholder}
+            value={manual[part]}
+            onChange={(e) => updateManual(part, e.target.value)}
+          />
+        ))}
     </div>
   );
 };
@@ -318,16 +352,14 @@ const BookingPanel: FC<BookingPanelProps> = ({ copy, locale }) => {
               <AddressField
                 label={copy.pickup}
                 placeholder={copy.addressPlaceholder}
-                postalLabel={copy.postalCodeLabel}
-                postalPlaceholder={copy.postalCodePlaceholder}
+                copy={copy}
                 onLoadingChange={setPickupLoading}
                 onSelect={(place) => changed(() => setPickup(place))()}
               />
               <AddressField
                 label={copy.dropoff}
                 placeholder={copy.addressPlaceholder}
-                postalLabel={copy.postalCodeLabel}
-                postalPlaceholder={copy.postalCodePlaceholder}
+                copy={copy}
                 onLoadingChange={setDropoffLoading}
                 onSelect={(place) => changed(() => setDropoff(place))()}
               />

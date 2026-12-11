@@ -5,6 +5,12 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-11 - Finish a Google address by hand on the home quote
+
+- **Fixed**: Quick Quote (`components/site/home/booking-panel.tsx`) now shows an input for every part Google Places leaves out (city, US/CA state code, postal code), not only the postal code. Before, an address with no city from Google stopped at "pick a more specific address" with no way to type it. New `applyManualParts` in `utils/address-helpers.ts` merges the typed parts; EN and PL labels added in `components/site/copy/en.ts` and `pl.ts`.
+- **Added**: `applyManualParts` unit tests in `utils/address-helpers.test.ts`.
+- Verification: not run here (dependencies not installed in the agent workspace); run `bunx tsc --noEmit`, `bun test utils/address-helpers.test.ts` and `bun run lint`.
+
 ## [Unreleased] - 2026-12-08 - Address autocomplete, street resolution & postal code guardrails
 
 - **Added**: shared `utils/address-helpers.ts` (`resolveStreetAddress`, `getMissingAddressFields`, `isNonPostalCountry`, `isPlaceholderPostalCode`, `isPlusCode`, `MAX_STREET_LENGTH = 35`) and unit tests (`utils/address-helpers.test.ts`, 14/14 passing).

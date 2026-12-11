@@ -186,3 +186,26 @@ export function getMissingAddressFields(
 
   return missing;
 }
+
+/**
+ * Fills the parts Google omitted with what the user typed for them. Only the
+ * listed `parts` are taken from `typed`; everything Google returned stays.
+ *
+ * @param place - Place Details the user picked
+ * @param parts - Parts Google left out (from `getMissingAddressFields`)
+ * @param typed - What the user typed for each part
+ * @returns The place with the typed parts applied
+ */
+export function applyManualParts(
+  place: PlaceDetails,
+  parts: readonly Exclude<MissingAddressField, "street">[],
+  typed: Readonly<Record<Exclude<MissingAddressField, "street">, string>>,
+): PlaceDetails {
+  const next: PlaceDetails = { ...place };
+  if (parts.includes("city")) next.city = typed.city.trim();
+  if (parts.includes("state")) {
+    next.stateCode = typed.state.trim().toUpperCase();
+  }
+  if (parts.includes("postalCode")) next.zip = typed.postalCode.trim();
+  return next;
+}
