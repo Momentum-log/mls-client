@@ -2,6 +2,7 @@ import React from "react";
 import { FiMapPin, FiPackage } from "react-icons/fi";
 import { Shipment } from "@/types/shipping";
 import { formatTrackingDate } from "@/utils/format-tracking";
+import { shipmentCategoryLabel } from "@/utils/shipment-categories";
 
 interface TrackingDetailsProps {
   shipment: Shipment;
@@ -78,7 +79,7 @@ const TrackingDetails: React.FC<TrackingDetailsProps> = ({ shipment }) => {
         </div>
         <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
           <p className="font-medium text-gray-900 text-lg">
-            {shipment.customs?.categoryOfItem || "Package"}
+            {shipmentCategoryLabel(shipment.customs) || "Package"}
           </p>
           <p className="text-xs text-gray-400 mt-2 uppercase tracking-wide font-bold">
             Created: {formatTrackingDate(shipment.createdAt)}

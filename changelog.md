@@ -5,6 +5,17 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-11 - "What are you shipping?" with 17 categories
+
+**Requires:** `mls-server` branch `feat/6-shipment-categories`, which accepts `customs.itemCategory`.
+
+- **Changed**: the customs step's "Category of Item" is now "What are you shipping?" with Olakunle's 15 categories plus Gift and Return Goods (MLS checklist #6). It has no default; the customer must pick one. The pick is saved as `customs.itemCategory`, and `categoryOfItem` is set from it: its own DHL code where DHL has one, otherwise 9 (Other).
+- **Fixed**: the old labels did not match DHL24's code list. The form sent 9 as "Document" (DHL: Other), 11 as "Gift" (Sale of goods) and 32 as "Other" (Samples of goods). Codes now follow DHL24's dictionary in `utils/shipment-categories.ts`.
+- **Changed**: tracking details and the customs summary show the category name instead of a raw code. Older shipments show DHL's name for their code.
+- **Removed**: the per-branch category lists in `utils/account-type.ts`.
+- **Tests**: `utils/shipment-categories.test.ts` (5).
+- Verification: not run here beyond the new tests; run `bunx tsc --noEmit` and `bun run lint`.
+
 ## [Unreleased] - 2026-12-11 - Delivery options are Express, Economy and Ground
 
 **Requires:** `mls-server` branch `feat/5-8-tiers-handling`, which returns `tiers` keyed `express` / `economy` / `ground`.

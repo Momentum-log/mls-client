@@ -1,3 +1,4 @@
+import type { ShipmentCategoryKey } from "@/utils/shipment-categories";
 import { Invoice } from "./invoice";
 import type { ShipmentStatus } from "@/utils/shipment-status";
 
@@ -69,6 +70,8 @@ export type CustomsData =
       currency: "PLN" | "EUR" | string;
       vatRegistrationNumber?: string;
       categoryOfItem: "9" | "11" | "21" | "31" | "32" | "91" | string;
+      /** What is in the parcel (MLS #6); sets categoryOfItem. */
+      itemCategory?: ShipmentCategoryKey;
       grossWeight: number;
       firstName: string;
       secondaryName: string;
@@ -89,6 +92,8 @@ export type CustomsData =
       currency: "PLN" | "EUR" | string;
       vatRegistrationNumber?: string;
       categoryOfItem: "9" | "11" | "21" | "32" | string;
+      /** What is in the parcel (MLS #6); sets categoryOfItem. */
+      itemCategory?: ShipmentCategoryKey;
       grossWeight: number;
       firstName: string;
       secondaryName: string;
