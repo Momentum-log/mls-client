@@ -5,6 +5,14 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-11 - Delivery options are Express, Economy and Ground
+
+**Requires:** `mls-server` branch `feat/5-8-tiers-handling`, which returns `tiers` keyed `express` / `economy` / `ground`.
+
+- **Changed**: `TIER_KEYS` and `ShippingTier.label` in `types/shipping.ts` are now Express, Economy and Ground (MLS checklist #5). `components/shipment/tier-selection.tsx` renders them in that order with the same three blurbs. Each option shows the window the server sends, which staff now set on the admin Hub and routing page.
+- **Changed**: site copy in `components/site/copy/en.ts` and `pl.ts` names the three options Express, Economy and Ground, kept as product names in Polish too so they match what the quote shows.
+- Verification: not run here (dependencies not installed in the agent workspace); run `bunx tsc --noEmit` and `bun run lint`.
+
 ## [Unreleased] - 2026-12-11 - Stripe is the default and recommended way to pay, PLN included
 
 - **Changed**: `pickDefaultGateway` (`hooks/payments/use-payment-gateways.ts`) picks Stripe for every customer and both currencies. Before, a customer in Poland paying in PLN defaulted to PayU. PayU is still offered and selectable for PLN, and becomes the default only when Stripe is switched off (MLS checklist #7).
