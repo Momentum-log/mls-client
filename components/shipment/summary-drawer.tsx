@@ -75,7 +75,6 @@ export default function SummaryDrawer({
   onFinalize,
   isLoading,
 }: SummaryDrawerProps) {
-  const isPolishUser = sender?.country?.toUpperCase() === "PL";
   const price = tier ? displayPrice(tier, currency) : null;
   const isEUR = price?.currency === "EUR";
   const { stripeAvailable, payuAvailable } = usePaymentGateways();
@@ -161,13 +160,12 @@ export default function SummaryDrawer({
     if (!isOpen) return;
     setPaymentMethod(
       pickDefaultGateway({
-        isPolishUser,
         isEUR,
         stripeAvailable,
         payuAvailable,
       }),
     );
-  }, [isPolishUser, isOpen, isEUR, stripeAvailable, payuAvailable]);
+  }, [isOpen, isEUR, stripeAvailable, payuAvailable]);
 
   return (
     <AnimatePresence>
@@ -488,11 +486,9 @@ export default function SummaryDrawer({
                           Visa, Mastercard, Google Pay, Apple Pay
                         </span>
                       </div>
-                      {(!isPolishUser || !canUsePayu) && (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-brand-blue-tint text-brand-blue self-start">
-                          Recommended
-                        </span>
-                      )}
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-brand-blue-tint text-brand-blue self-start">
+                        Recommended
+                      </span>
                     </label>
                   )}
 
@@ -529,11 +525,6 @@ export default function SummaryDrawer({
                             : "BLIK, Bank transfer, Polish cards"}
                         </span>
                       </div>
-                      {isPolishUser && !isEUR && (
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest bg-brand-blue-tint text-brand-blue self-start">
-                          Recommended
-                        </span>
-                      )}
                     </label>
                   )}
 
