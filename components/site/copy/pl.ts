@@ -150,8 +150,12 @@ const pl: SiteCopy = {
       postalCodeLabel: "Kod pocztowy (brak danych z Google)",
       postalCodePlaceholder: "Wpisz kod pocztowy",
       postalCodeRequired: "Wpisz brakujący kod pocztowy, aby zobaczyć stawki.",
+      cityLabel: "Miasto (brak danych z Google)",
+      cityPlaceholder: "Wpisz miasto",
+      stateLabel: "Kod stanu lub prowincji (brak danych z Google)",
+      statePlaceholder: "Na przykład TX lub ON",
       incompleteAddress:
-        "Wybierz dokładniejszy adres ulicy (brak miasta lub stanu/województwa).",
+        "Uzupełnij brakujące miasto lub stan pod adresem.",
       email: "E-mail",
       emailPlaceholder: "Twój adres e-mail",
       phone: "Telefon",

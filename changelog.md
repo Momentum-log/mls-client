@@ -5,6 +5,18 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-11 - Street field shows the street, and a missing postal code is asked for
+
+- **Changed**: `resolveStreetAddress` (`utils/address-helpers.ts`) now picks the suggestion's main text when it is the street itself ("Długa 10", "8 Lekyes Road") and fits 35 characters, so the street field no longer repeats the city and country. A place whose main text is a name ("Blue Tower") still gets the short full description, then the parsed street, then the main text for the customer to trim (MLS checklist #2, Dec 11 call).
+- **Changed**: with `mls-server` no longer guessing a postal code from the map pin, a place without one leaves the field empty and the existing "please add your postal code" prompt asks for it.
+- **Tests**: `utils/address-helpers.test.ts` (street cases updated, two added).
+
+## [Unreleased] - 2026-12-11 - Finish a Google address by hand on the home quote
+
+- **Fixed**: Quick Quote (`components/site/home/booking-panel.tsx`) now shows an input for every part Google Places leaves out (city, US/CA state code, postal code), not only the postal code. Before, an address with no city from Google stopped at "pick a more specific address" with no way to type it. New `applyManualParts` in `utils/address-helpers.ts` merges the typed parts; EN and PL labels added in `components/site/copy/en.ts` and `pl.ts`.
+- **Added**: `applyManualParts` unit tests in `utils/address-helpers.test.ts`.
+- Verification: not run here (dependencies not installed in the agent workspace); run `bunx tsc --noEmit`, `bun test utils/address-helpers.test.ts` and `bun run lint`.
+
 ## [Unreleased] - 2026-12-08 - Address autocomplete, street resolution & postal code guardrails
 
 - **Added**: shared `utils/address-helpers.ts` (`resolveStreetAddress`, `getMissingAddressFields`, `isNonPostalCountry`, `isPlaceholderPostalCode`, `isPlusCode`, `MAX_STREET_LENGTH = 35`) and unit tests (`utils/address-helpers.test.ts`, 14/14 passing).

@@ -151,8 +151,12 @@ const en = {
       postalCodeLabel: "Postal code (not provided by Google)",
       postalCodePlaceholder: "Enter postal code",
       postalCodeRequired: "Enter the missing postal code to get accurate rates.",
+      cityLabel: "City (not provided by Google)",
+      cityPlaceholder: "Enter city",
+      stateLabel: "State or province code (not provided by Google)",
+      statePlaceholder: "For example TX or ON",
       incompleteAddress:
-        "Please pick a more specific street address (missing city or state).",
+        "Fill in the missing city or state under the address.",
       email: "Email",
       emailPlaceholder: "Your email address",
       phone: "Phone",
