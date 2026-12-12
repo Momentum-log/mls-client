@@ -34,15 +34,15 @@ const TIER_PRESENTATION: Record<
   TierKey,
   { blurb: string; icon: React.ReactNode }
 > = {
-  fastest: {
+  express: {
     blurb: "Quickest delivery available",
     icon: <FiZap className="w-3.5 h-3.5" />,
   },
-  balanced: {
+  economy: {
     blurb: "Best value for the speed",
     icon: <FiAward className="w-3.5 h-3.5" />,
   },
-  economy: {
+  ground: {
     blurb: "Lowest price, takes longer",
     icon: <FiTag className="w-3.5 h-3.5" />,
   },

@@ -23,9 +23,12 @@ import { useVerification } from "@/hooks/shipments/useVerification";
 import {
   customsTypeForUser,
   customsTypeLabel,
-  isCategoryAllowed,
-  itemCategoriesFor,
 } from "@/utils/account-type";
+import {
+  SHIPMENT_CATEGORIES,
+  dhlCodeForCategory,
+  isShipmentCategory,
+} from "@/utils/shipment-categories";
 
 /**
  * The declarations the shipper makes about the parcel.
@@ -84,11 +87,13 @@ const createCustomsSchema = (type: "S" | "I") =>
       .string()
       .min(1, "Sender Last Name is required")
       .max(30, "Must be 30 characters or fewer"),
-    categoryOfItem: z
+    // What is in the parcel (MLS checklist #6). The DHL code is derived from
+    // it on submit, so it is never chosen directly.
+    itemCategory: z
       .string()
-      .min(1, "Category is required")
-      .refine((value) => isCategoryAllowed(type, value), {
-        message: "Category is not available for this declaration type",
+      .min(1, "Choose what is in the parcel")
+      .refine(isShipmentCategory, {
+        message: "Choose what is in the parcel",
       }),
     grossWeight: z.number().min(0.1, "Total weight required"),
     nipNr:
@@ -152,7 +157,6 @@ export default function CustomsForm({
   // Asking again would let them file a business declaration on an individual
   // account, which the server accepts but which is wrong.
   const customsType = customsTypeForUser(user);
-  const categories = itemCategoriesFor(customsType);
   const profileNip = user?.nip?.trim() || "";
 
   const [showVerificationModal, setShowVerificationModal] = useState(
@@ -202,18 +206,18 @@ export default function CustomsForm({
       : derivedSenderFirstName
   ).slice(0, 30);
 
+  const savedCategory = isShipmentCategory(initialValues?.itemCategory)
+    ? initialValues?.itemCategory ?? ""
+    : "";
+
   const formik = useFormik({
     initialValues: {
       firstName: initialValues?.firstName || packages[0]?.description || "Multiple Package Shipment",
       secondaryName:
         initialValues?.secondaryName?.trim() || derivedSenderLastName,
-      // A stored category can become invalid if the account type changed after
-      // customs were captured — "31"/"91" are business-only.
-      categoryOfItem:
-        initialValues?.categoryOfItem &&
-        isCategoryAllowed(customsType, initialValues.categoryOfItem)
-          ? initialValues.categoryOfItem
-          : "11",
+      // No default: the customer says what is in the parcel. A declaration
+      // saved before categories existed has none, so it is asked again.
+      itemCategory: savedCategory,
       grossWeight: initialValues?.grossWeight || totalPackagesWeight || 1,
       // Prefilled from the profile when the NIP was captured at sign-up, so the
       // field never has to be shown again.
@@ -302,7 +306,12 @@ export default function CustomsForm({
       const basePayload = {
         customsType,
         currency,
-        categoryOfItem: values.categoryOfItem,
+        // Their pick is saved; DHL gets its own code, or Other (9) when it
+        // has none. The server applies the same rule.
+        itemCategory: values.itemCategory,
+        categoryOfItem: isShipmentCategory(values.itemCategory)
+          ? dhlCodeForCategory(values.itemCategory, customsType)
+          : "9",
         grossWeight: Number(values.grossWeight),
         firstName: values.firstName,
         secondaryName: resolvedSecondaryName,
@@ -337,18 +346,6 @@ export default function CustomsForm({
   const labelStyles =
     "text-xs font-black uppercase tracking-tight text-gray-700 block mb-2";
   const errorStyles = "text-red-500 text-[11px] font-bold mt-1 ml-1 block";
-
-  // The account can arrive or change after this form has mounted — the session
-  // is refreshed in the background on app open. `customsType` itself is derived
-  // on every render so it never goes stale, but the chosen category is real form
-  // state and "31"/"91" are business-only, so a branch change can strand an
-  // option the new branch will not accept.
-  React.useEffect(() => {
-    if (!isCategoryAllowed(customsType, formik.values.categoryOfItem)) {
-      formik.setFieldValue("categoryOfItem", "11");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customsType, formik.values.categoryOfItem]);
 
   const handleVerifyAccount = () => {
     triggerVerification();
@@ -434,20 +431,36 @@ export default function CustomsForm({
               </div>
 
               <div>
-                <label className={labelStyles}>Category of Item</label>
+                <label htmlFor="itemCategory" className={labelStyles}>
+                  What are you shipping?
+                </label>
                 <select
-                  name="categoryOfItem"
-                  value={formik.values.categoryOfItem}
+                  id="itemCategory"
+                  name="itemCategory"
+                  value={formik.values.itemCategory}
                   onChange={formik.handleChange}
                   onBlur={formik.handleBlur}
+                  aria-invalid={
+                    Boolean(
+                      formik.touched.itemCategory && formik.errors.itemCategory,
+                    ) || undefined
+                  }
                   className="w-full text-sm font-semibold h-12 rounded-xl bg-gray-50 border border-gray-200 outline-none focus:ring-2 focus:ring-brand-blue focus:border-transparent px-4 py-2 transition-all text-gray-900 placeholder:text-gray-400"
                 >
-                  {categories.map((cat) => (
-                    <option key={cat.value} value={cat.value}>
+                  <option value="" disabled>
+                    Choose a category
+                  </option>
+                  {SHIPMENT_CATEGORIES.map((cat) => (
+                    <option key={cat.key} value={cat.key}>
                       {cat.label}
                     </option>
                   ))}
                 </select>
+                {formik.touched.itemCategory && formik.errors.itemCategory && (
+                  <span className={errorStyles}>
+                    {formik.errors.itemCategory as string}
+                  </span>
+                )}
               </div>
 
               <div>

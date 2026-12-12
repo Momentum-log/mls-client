@@ -165,10 +165,9 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
   );
   const [selectedTier, setSelectedTier] = useState<ShippingTier | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"stripe" | "payu">(
-    countryCode === "PL" ? "payu" : "stripe",
+    "stripe",
   );
 
-  const isPolishUser = countryCode === "PL";
   const { stripeAvailable, payuAvailable } = usePaymentGateways();
   // PayU settles in PLN only, so a EUR quote must not offer it. The
   // new-shipment drawer already enforces this; without it here the same
@@ -190,13 +189,12 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
     }
     setPaymentMethod(
       pickDefaultGateway({
-        isPolishUser,
         isEUR,
         stripeAvailable,
         payuAvailable,
       }),
     );
-  }, [isOpen, isPolishUser, isEUR, stripeAvailable, payuAvailable]);
+  }, [isOpen, isEUR, stripeAvailable, payuAvailable]);
 
   // Rate estimation
   const { mutate: getRates, isPending: isCalculatingRates } =
@@ -553,11 +551,9 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
                             <span className="block text-sm font-bold text-gray-900">
                               Stripe
                             </span>
-                            {(!isPolishUser || !canUsePayu) && (
-                              <span className="text-[10px] text-brand-blue font-bold">
-                                Recommended
-                              </span>
-                            )}
+                            <span className="text-[10px] text-brand-blue font-bold">
+                              Recommended
+                            </span>
                           </div>
                         </label>
                       )}
@@ -584,16 +580,10 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
                             <span className="block text-sm font-bold text-gray-900">
                               PayU
                             </span>
-                            {isEUR ? (
+                            {isEUR && (
                               <span className="text-[10px] text-gray-500 font-bold">
                                 PayU only supports PLN payments
                               </span>
-                            ) : (
-                              isPolishUser && (
-                                <span className="text-[10px] text-brand-blue font-bold">
-                                  Recommended
-                                </span>
-                              )
                             )}
                           </div>
                         </label>

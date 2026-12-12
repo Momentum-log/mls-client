@@ -5,6 +5,45 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-11 - "What are you shipping?" with 17 categories
+
+**Requires:** `mls-server` branch `feat/6-shipment-categories`, which accepts `customs.itemCategory`.
+
+- **Changed**: the customs step's "Category of Item" is now "What are you shipping?" with Olakunle's 15 categories plus Gift and Return Goods (MLS checklist #6). It has no default; the customer must pick one. The pick is saved as `customs.itemCategory`, and `categoryOfItem` is set from it: its own DHL code where DHL has one, otherwise 9 (Other).
+- **Fixed**: the old labels did not match DHL24's code list. The form sent 9 as "Document" (DHL: Other), 11 as "Gift" (Sale of goods) and 32 as "Other" (Samples of goods). Codes now follow DHL24's dictionary in `utils/shipment-categories.ts`.
+- **Changed**: tracking details and the customs summary show the category name instead of a raw code. Older shipments show DHL's name for their code.
+- **Removed**: the per-branch category lists in `utils/account-type.ts`.
+- **Tests**: `utils/shipment-categories.test.ts` (5).
+- Verification: not run here beyond the new tests; run `bunx tsc --noEmit` and `bun run lint`.
+
+## [Unreleased] - 2026-12-11 - Delivery options are Express, Economy and Ground
+
+**Requires:** `mls-server` branch `feat/5-8-tiers-handling`, which returns `tiers` keyed `express` / `economy` / `ground`.
+
+- **Changed**: `TIER_KEYS` and `ShippingTier.label` in `types/shipping.ts` are now Express, Economy and Ground (MLS checklist #5). `components/shipment/tier-selection.tsx` renders them in that order with the same three blurbs. Each option shows the window the server sends, which staff now set on the admin Hub and routing page.
+- **Changed**: site copy in `components/site/copy/en.ts` and `pl.ts` names the three options Express, Economy and Ground, kept as product names in Polish too so they match what the quote shows.
+- Verification: not run here (dependencies not installed in the agent workspace); run `bunx tsc --noEmit` and `bun run lint`.
+
+## [Unreleased] - 2026-12-11 - Stripe is the default and recommended way to pay, PLN included
+
+- **Changed**: `pickDefaultGateway` (`hooks/payments/use-payment-gateways.ts`) picks Stripe for every customer and both currencies. Before, a customer in Poland paying in PLN defaulted to PayU. PayU is still offered and selectable for PLN, and becomes the default only when Stripe is switched off (MLS checklist #7).
+- **Changed**: the "Recommended" label is always on Stripe, never on PayU, in the new-shipment drawer (`components/shipment/summary-drawer.tsx`) and the update-shipment modal (`components/invoice/UpdateShipmentModal.tsx`). The modal also starts on Stripe instead of PayU for Polish addresses. Removed the unused `isPolishUser` flags.
+- **Changed**: the payment FAQ in `components/site/copy/en.ts` and `pl.ts` no longer says PayU is the default in Poland.
+- Server: no change needed. Stripe Checkout already takes PLN, and the server already defaults to Stripe.
+- Verification: not run here (dependencies not installed in the agent workspace); run `bunx tsc --noEmit` and `bun run lint`.
+
+## [Unreleased] - 2026-12-11 - Street field shows the street, and a missing postal code is asked for
+
+- **Changed**: `resolveStreetAddress` (`utils/address-helpers.ts`) now picks the suggestion's main text when it is the street itself ("Długa 10", "8 Lekyes Road") and fits 35 characters, so the street field no longer repeats the city and country. A place whose main text is a name ("Blue Tower") still gets the short full description, then the parsed street, then the main text for the customer to trim (MLS checklist #2, Dec 11 call).
+- **Changed**: with `mls-server` no longer guessing a postal code from the map pin, a place without one leaves the field empty and the existing "please add your postal code" prompt asks for it.
+- **Tests**: `utils/address-helpers.test.ts` (street cases updated, two added).
+
+## [Unreleased] - 2026-12-11 - Finish a Google address by hand on the home quote
+
+- **Fixed**: Quick Quote (`components/site/home/booking-panel.tsx`) now shows an input for every part Google Places leaves out (city, US/CA state code, postal code), not only the postal code. Before, an address with no city from Google stopped at "pick a more specific address" with no way to type it. New `applyManualParts` in `utils/address-helpers.ts` merges the typed parts; EN and PL labels added in `components/site/copy/en.ts` and `pl.ts`.
+- **Added**: `applyManualParts` unit tests in `utils/address-helpers.test.ts`.
+- Verification: not run here (dependencies not installed in the agent workspace); run `bunx tsc --noEmit`, `bun test utils/address-helpers.test.ts` and `bun run lint`.
+
 ## [Unreleased] - 2026-12-08 - Address autocomplete, street resolution & postal code guardrails
 
 - **Added**: shared `utils/address-helpers.ts` (`resolveStreetAddress`, `getMissingAddressFields`, `isNonPostalCountry`, `isPlaceholderPostalCode`, `isPlusCode`, `MAX_STREET_LENGTH = 35`) and unit tests (`utils/address-helpers.test.ts`, 14/14 passing).
