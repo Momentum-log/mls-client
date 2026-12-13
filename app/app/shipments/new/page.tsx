@@ -10,6 +10,7 @@ import PackageForm from "@/components/shipment/package-form";
 import { totalPackageWeight } from "@/utils/package-weight";
 import TierSelection from "@/components/shipment/tier-selection";
 import CustomsForm from "@/components/shipment/customs-form";
+import { shipmentCategoryLabel } from "@/utils/shipment-categories";
 import SummaryDrawer from "@/components/shipment/summary-drawer";
 import {
   CheckCircle2,
@@ -877,6 +878,9 @@ export default function NewShipmentPage() {
                   customs && (
                     <span>
                       {customs.customsType === "S" ? "Business" : "Individual"} ·{" "}
+                      {shipmentCategoryLabel(customs)
+                        ? `${shipmentCategoryLabel(customs)} · `
+                        : ""}
                       {customs.customsItem?.length || 0} items
                     </span>
                   )

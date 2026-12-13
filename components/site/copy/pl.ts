@@ -16,7 +16,7 @@ const pl: SiteCopy = {
     ship: {
       title: "Wyślij paczkę - Momentum Logistics",
       description:
-        "Krajowe i międzynarodowe przesyłki na cały świat. Porównaj ceny Najszybsza, Zrównoważona i Ekonomiczna, zapłać online i nadaj paczkę tak, jak Ci wygodnie.",
+        "Krajowe i międzynarodowe przesyłki na cały świat. Porównaj ceny Express, Economy i Ground, zapłać online i nadaj paczkę tak, jak Ci wygodnie.",
     },
     freight: {
       title: "Fracht - Momentum Logistics",
@@ -70,7 +70,7 @@ const pl: SiteCopy = {
         blurb: "Natychmiastowe ceny do ponad 150 krajów, rezerwacja i płatność online",
         cta: "Wyślij paczkę",
         detail:
-          "Dokumenty, paczki, zamówienia internetowe i bagaż. Wybierz opcję Najszybsza, Zrównoważona lub Ekonomiczna.",
+          "Dokumenty, paczki, zamówienia internetowe i bagaż. Wybierz opcję Express, Economy lub Ground.",
       },
       {
         id: "track",
@@ -150,8 +150,12 @@ const pl: SiteCopy = {
       postalCodeLabel: "Kod pocztowy (brak danych z Google)",
       postalCodePlaceholder: "Wpisz kod pocztowy",
       postalCodeRequired: "Wpisz brakujący kod pocztowy, aby zobaczyć stawki.",
+      cityLabel: "Miasto (brak danych z Google)",
+      cityPlaceholder: "Wpisz miasto",
+      stateLabel: "Kod stanu lub prowincji (brak danych z Google)",
+      statePlaceholder: "Na przykład TX lub ON",
       incompleteAddress:
-        "Wybierz dokładniejszy adres ulicy (brak miasta lub stanu/województwa).",
+        "Uzupełnij brakujące miasto lub stan pod adresem.",
       email: "E-mail",
       emailPlaceholder: "Twój adres e-mail",
       phone: "Telefon",
@@ -205,7 +209,7 @@ const pl: SiteCopy = {
     howSteps: [
       {
         title: "Sprawdź cenę",
-        text: "Podaj adresy i wymiary paczek. Ceny Najszybsza, Zrównoważona i Ekonomiczna pojawią się w kilka sekund.",
+        text: "Podaj adresy i wymiary paczek. Ceny Express, Economy i Ground pojawią się w kilka sekund.",
       },
       {
         title: "Zarezerwuj i nadaj",
@@ -257,17 +261,17 @@ const pl: SiteCopy = {
       "Porównujemy nasze sieci kurierskie i pokazujemy do trzech cen. Ty wybierasz, my rezerwujemy przewoźnika.",
     tiers: [
       {
-        badge: "Najszybsza",
+        badge: "Express",
         title: "Gdy musi dotrzeć na czas",
         text: "Najkrótszy czas doręczenia dostępny na Twojej trasie.",
       },
       {
-        badge: "Zrównoważona",
+        badge: "Economy",
         title: "Dobra szybkość, uczciwa cena",
         text: "Rozsądny środek dla większości paczek i zamówień.",
       },
       {
-        badge: "Ekonomiczna",
+        badge: "Ground",
         title: "Najniższa cena",
         text: "Gdy kilka dni więcej nie ma znaczenia.",
       },
@@ -476,11 +480,11 @@ const pl: SiteCopy = {
       },
       {
         q: "Jak obliczane są ceny?",
-        a: "Na podstawie adresów oraz wagi i wymiarów każdej paczki. Widzisz do trzech opcji, Najszybsza, Zrównoważona i Ekonomiczna, każdą z ceną i czasem doręczenia, zanim podejmiesz decyzję.",
+        a: "Na podstawie adresów oraz wagi i wymiarów każdej paczki. Widzisz do trzech opcji, Express, Economy i Ground, każdą z ceną i czasem doręczenia, zanim podejmiesz decyzję.",
       },
       {
         q: "Jak mogę zapłacić?",
-        a: "Kartą lub przez PayU, które jest domyślne dla klientów w Polsce. Ceny wyświetlamy w PLN lub EUR.",
+        a: "Kartą przez Stripe, który polecamy, lub przez PayU, jeśli wolisz. Ceny wyświetlamy w PLN lub EUR.",
       },
       {
         q: "Czy przesyłka jest ubezpieczona?",

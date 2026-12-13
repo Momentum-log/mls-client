@@ -17,7 +17,7 @@ const en = {
     ship: {
       title: "Ship a parcel - Momentum Logistics",
       description:
-        "Domestic and international parcel shipping worldwide. Compare Fastest, Balanced and Economy prices, pay online and hand your parcel over your way.",
+        "Domestic and international parcel shipping worldwide. Compare Express, Economy and Ground prices, pay online and hand your parcel over your way.",
     },
     freight: {
       title: "Freight - Momentum Logistics",
@@ -71,7 +71,7 @@ const en = {
         blurb: "Instant prices to 150+ countries, book and pay online",
         cta: "Ship a parcel",
         detail:
-          "Documents, parcels, online orders and luggage. Pick Fastest, Balanced or Economy.",
+          "Documents, parcels, online orders and luggage. Pick Express, Economy or Ground.",
       },
       {
         id: "track",
@@ -151,8 +151,12 @@ const en = {
       postalCodeLabel: "Postal code (not provided by Google)",
       postalCodePlaceholder: "Enter postal code",
       postalCodeRequired: "Enter the missing postal code to get accurate rates.",
+      cityLabel: "City (not provided by Google)",
+      cityPlaceholder: "Enter city",
+      stateLabel: "State or province code (not provided by Google)",
+      statePlaceholder: "For example TX or ON",
       incompleteAddress:
-        "Please pick a more specific street address (missing city or state).",
+        "Fill in the missing city or state under the address.",
       email: "Email",
       emailPlaceholder: "Your email address",
       phone: "Phone",
@@ -200,7 +204,7 @@ const en = {
     howSteps: [
       {
         title: "Get a quote",
-        text: "Enter addresses and package sizes. Fastest, Balanced and Economy prices appear in seconds.",
+        text: "Enter addresses and package sizes. Express, Economy and Ground prices appear in seconds.",
       },
       {
         title: "Book and hand over",
@@ -251,17 +255,17 @@ const en = {
       "We compare our courier networks and show you up to three prices. You pick; we book the carrier behind it.",
     tiers: [
       {
-        badge: "Fastest",
+        badge: "Express",
         title: "When it has to be there",
         text: "The quickest delivery window available on your route.",
       },
       {
-        badge: "Balanced",
+        badge: "Economy",
         title: "Good speed, fair price",
         text: "The sensible middle for most parcels and orders.",
       },
       {
-        badge: "Economy",
+        badge: "Ground",
         title: "Lowest price",
         text: "For when a few extra days don’t matter.",
       },
@@ -470,11 +474,11 @@ const en = {
       },
       {
         q: "How are prices calculated?",
-        a: "From your addresses and each package’s weight and size. You see up to three options, Fastest, Balanced and Economy, each with its price and delivery window before you commit.",
+        a: "From your addresses and each package’s weight and size. You see up to three options, Express, Economy and Ground, each with its price and delivery window before you commit.",
       },
       {
         q: "How can I pay?",
-        a: "By card, or with PayU, which is the default for customers in Poland. Prices show in PLN or EUR.",
+        a: "By card through Stripe, which we recommend, or with PayU if you prefer. Prices show in PLN or EUR.",
       },
       {
         q: "Is my shipment insured?",
