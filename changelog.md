@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Tests**: NGN cases in `utils/currency-formatter.check.ts`.
 - Verification: `bunx tsc --noEmit` (only the pre-existing missing `next-env.d.ts` SVG module errors) and `bun run lint` pass. `utils/price.check.ts` and `utils/site-locale.check.ts` fail the same way on `dev`.
 
+## [Unreleased] - 2026-12-16 - "Current status" follows the admin's change
+
+**Pairs with:** `mls-server` branch `claude/project-thread-q810yc` (status and timeline written and read together).
+
+- **Fixed**: on a shipment's page, "Current status" could keep showing "In transit" after staff marked the shipment delivered. The shipment query (`useGetShipment`) now re-reads on every return to the tab (`staleTime: 0`, `refetchOnWindowFocus: "always"`) and polls every 15s instead of 60s while the shipment is not terminal.
+- **Fixed**: when that re-read sees a new status, the shipments list and dashboard cache (`shipment-history`) is invalidated, so they show the same status.
+- Verification: `bunx tsc --noEmit` and `bun run lint`.
+
 ## [Unreleased] - 2026-12-11 - "What are you shipping?" with 17 categories
 
 **Requires:** `mls-server` branch `feat/6-shipment-categories`, which accepts `customs.itemCategory`.
