@@ -37,7 +37,7 @@ interface Priced {
 }
 
 const asCurrency = (value: string): SupportedCurrency =>
-  value === "PLN" ? "PLN" : "EUR";
+  value === "PLN" || value === "NGN" ? value : "EUR";
 
 /**
  * The price a customer pays, in `preferred` currency when the quote carries

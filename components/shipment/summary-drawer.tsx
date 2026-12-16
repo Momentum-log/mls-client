@@ -32,6 +32,7 @@ import {
 import {
   pickDefaultGateway,
   usePaymentGateways,
+  type PaymentMethod,
 } from "@/hooks/payments/use-payment-gateways";
 import { extractApiError } from "@/utils/error-handler";
 import { displayPrice } from "@/utils/price";
@@ -51,7 +52,7 @@ interface SummaryDrawerProps {
   footnote?: Footnote;
   reverseChargeFootnote?: Footnote;
   onFinalize: (
-    paymentMethod: "stripe" | "payu",
+    paymentMethod: PaymentMethod,
     handover: HandoverPreference,
     discountCode?: string,
   ) => void;
@@ -77,12 +78,15 @@ export default function SummaryDrawer({
 }: SummaryDrawerProps) {
   const price = tier ? displayPrice(tier, currency) : null;
   const isEUR = price?.currency === "EUR";
-  const { stripeAvailable, payuAvailable } = usePaymentGateways();
-  const canUsePayu = payuAvailable && !isEUR;
-  const canUseStripe = stripeAvailable;
+  // Naira is paid through Paystack only; Stripe and PayU take PLN/EUR.
+  const isNGN = price?.currency === "NGN";
+  const { stripeAvailable, payuAvailable, paystackAvailable } = usePaymentGateways();
+  const canUsePayu = payuAvailable && !isEUR && !isNGN;
+  const canUseStripe = stripeAvailable && !isNGN;
+  const canUsePaystack = paystackAvailable && isNGN;
   const noPaymentGatewayAvailable =
-    !canUseStripe && !canUsePayu;
-  const [paymentMethod, setPaymentMethod] = React.useState<"stripe" | "payu">(
+    !canUseStripe && !canUsePayu && !canUsePaystack;
+  const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethod>(
     "stripe",
   );
 
@@ -125,7 +129,7 @@ export default function SummaryDrawer({
       const res = await validateDiscountCode({
         code: discountInput.trim(),
         orderGross: price.total,
-        currency: price.currency === "EUR" ? "EUR" : "PLN",
+        currency: price.currency,
         vatRatePercent: price.ratePercent ?? 0,
       });
       setAppliedDiscount(res);
@@ -161,11 +165,12 @@ export default function SummaryDrawer({
     setPaymentMethod(
       pickDefaultGateway({
         isEUR,
+        isNGN,
         stripeAvailable,
         payuAvailable,
       }),
     );
-  }, [isOpen, isEUR, stripeAvailable, payuAvailable]);
+  }, [isOpen, isEUR, isNGN, stripeAvailable, payuAvailable]);
 
   return (
     <AnimatePresence>
@@ -474,7 +479,7 @@ export default function SummaryDrawer({
                           className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue"
                           checked={paymentMethod === "stripe"}
                           onChange={(e) =>
-                            setPaymentMethod(e.target.value as "stripe" | "payu")
+                            setPaymentMethod(e.target.value as PaymentMethod)
                           }
                         />
                       </div>
@@ -492,7 +497,38 @@ export default function SummaryDrawer({
                     </label>
                   )}
 
-                  {payuAvailable && (
+                  {canUsePaystack && (
+                    <label
+                      className={`flex p-4 border rounded-xl cursor-pointer transition-all ${
+                        paymentMethod === "paystack"
+                          ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue"
+                          : "border-gray-200 hover:border-brand-blue/50"
+                      }`}
+                    >
+                      <div className="flex items-center h-5">
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value="paystack"
+                          className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue"
+                          checked={paymentMethod === "paystack"}
+                          onChange={(e) =>
+                            setPaymentMethod(e.target.value as PaymentMethod)
+                          }
+                        />
+                      </div>
+                      <div className="ml-3 flex-1">
+                        <span className="block text-sm font-bold text-gray-900">
+                          Paystack
+                        </span>
+                        <span className="block text-xs text-gray-500 mt-1">
+                          Pay in naira: card, bank transfer, USSD
+                        </span>
+                      </div>
+                    </label>
+                  )}
+
+                  {payuAvailable && !isNGN && (
                     <label
                       className={`flex p-4 border rounded-xl transition-all ${
                         isEUR
@@ -511,7 +547,7 @@ export default function SummaryDrawer({
                           checked={paymentMethod === "payu"}
                           disabled={isEUR}
                           onChange={(e) =>
-                            setPaymentMethod(e.target.value as "stripe" | "payu")
+                            setPaymentMethod(e.target.value as PaymentMethod)
                           }
                         />
                       </div>

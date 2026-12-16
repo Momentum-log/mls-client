@@ -39,6 +39,10 @@ import {
 import { formatCurrency, getCurrencyForCountry } from "@/utils/currency-formatter";
 import { useCountryStore } from "@/store/country-store";
 import CurrencySwitcher from "@/components/shipment/currency-switcher";
+import {
+  usePaymentGateways,
+  type PaymentMethod,
+} from "@/hooks/payments/use-payment-gateways";
 import HeavyShipmentModal from "@/components/ui/heavy-shipment-modal";
 import { buildCreateShipmentPayload } from "@/utils/create-shipment-payload";
 
@@ -142,6 +146,15 @@ export default function NewShipmentPage() {
     clearEstimate,
     markSectionIncomplete,
   });
+
+  // Naira is only on offer while Paystack is on: a remembered NGN choice
+  // falls back to EUR once the server says Paystack is unavailable.
+  const { paystackAvailable, isSuccess: gatewaysLoaded } = usePaymentGateways();
+  useEffect(() => {
+    if (gatewaysLoaded && activeCurrency === "NGN" && !paystackAvailable) {
+      setCurrency("EUR");
+    }
+  }, [gatewaysLoaded, activeCurrency, paystackAvailable, setCurrency]);
 
   // Default currency when the customer has not chosen one: the billing country,
   // then the pickup country, else EUR. Never read from an IP address.
@@ -247,7 +260,11 @@ export default function NewShipmentPage() {
       if (pendingQuote.packages && pendingQuote.packages.length > 0) {
         setPackages(pendingQuote.packages);
       }
-      if (pendingQuote.currency === "PLN" || pendingQuote.currency === "EUR") {
+      if (
+        pendingQuote.currency === "PLN" ||
+        pendingQuote.currency === "EUR" ||
+        pendingQuote.currency === "NGN"
+      ) {
         useCountryStore.getState().setCurrency(pendingQuote.currency);
       }
       addToast({
@@ -492,7 +509,7 @@ export default function NewShipmentPage() {
   const [isRedirecting, setIsRedirecting] = React.useState(false);
 
   const handleFinalize = (
-    paymentMethod: "stripe" | "payu",
+    paymentMethod: PaymentMethod,
     handover: HandoverPreference,
     discountCode?: string,
   ) => {

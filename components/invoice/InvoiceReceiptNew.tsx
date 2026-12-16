@@ -12,7 +12,7 @@
 import React from "react";
 import { Invoice } from "@/types/invoice";
 import { formatInvoiceDate, buildAddressString } from "@/utils/invoice-helpers";
-import { formatCurrency } from "@/utils/currency-formatter";
+import { formatCurrency, toSupportedCurrency } from "@/utils/currency-formatter";
 import { InvoiceStatusBadge } from "./InvoiceStatusBadge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ export const InvoiceReceipt: React.FC<InvoiceReceiptProps> = ({
   onViewDetails,
   className = "",
 }) => {
-  const currency = invoice.currency === "EUR" ? "EUR" : "PLN";
+  const currency = toSupportedCurrency(invoice.currency);
   const buyerAddress = buildAddressString(
     invoice.buyerStreet,
     invoice.buyerCity,

@@ -97,15 +97,32 @@ export const useGetShipmentHistory = () => {
  * neither changes on retry, so neither is retried.
  */
 export const useGetShipment = (trackingNumber: string) => {
+  const queryClient = useQueryClient();
   return useQuery<GetShipmentResponse, Error>({
     queryKey: ["shipment", trackingNumber],
-    queryFn: () => getShipment(trackingNumber),
+    queryFn: async () => {
+      const previous = queryClient.getQueryData<GetShipmentResponse>([
+        "shipment",
+        trackingNumber,
+      ])?.shipmentStatus;
+      const data = await getShipment(trackingNumber);
+      // The shipments list and dashboard cache the same status; drop them
+      // when it moves so every screen shows what the server now holds.
+      if (previous && previous !== data.shipmentStatus) {
+        void queryClient.invalidateQueries({ queryKey: ["shipment-history"] });
+      }
+      return data;
+    },
     enabled: !!trackingNumber.trim(),
-    // Staff move shipments on from the admin console; re-read while the page
-    // is open so the actions offered follow the real status.
+    // Staff move shipments on from the admin console (status and timeline
+    // change together on the server). Always re-read on return to the tab,
+    // and poll every 15s while the parcel is still moving, so "current
+    // status" follows the admin's change within seconds.
+    staleTime: 0,
+    refetchOnWindowFocus: "always",
     refetchInterval: (query) => {
       const status = query.state.data?.shipmentStatus;
-      return status && isTerminal(status) ? false : 60_000;
+      return status && isTerminal(status) ? false : 15_000;
     },
     retry: (failureCount, error) => {
       const status = (error as AxiosError).response?.status;

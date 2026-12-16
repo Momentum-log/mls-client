@@ -15,12 +15,14 @@ export interface PaymentGatewayAvailability {
 export interface PaymentGatewaysResponse {
   stripe: PaymentGatewayAvailability;
   payu: PaymentGatewayAvailability;
+  /** Naira checkout. Absent on servers older than the Paystack release. */
+  paystack?: PaymentGatewayAvailability;
   fallbackEnabled: boolean;
 }
 
 /**
  * Fetches publicly available payment gateways from the backend.
- * @returns Availability and supported currencies for Stripe and PayU.
+ * @returns Availability and supported currencies for Stripe, PayU and Paystack.
  */
 export const getPaymentGateways = async (): Promise<PaymentGatewaysResponse> => {
   const response = await apiClient.get<PaymentGatewaysResponse>(

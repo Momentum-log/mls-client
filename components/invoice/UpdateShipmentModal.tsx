@@ -31,6 +31,7 @@ import useUserCountryCode from "@/hooks/use-user-country-code";
 import {
   pickDefaultGateway,
   usePaymentGateways,
+  type PaymentMethod,
 } from "@/hooks/payments/use-payment-gateways";
 import {
   useGetShippingEstimate,
@@ -164,11 +165,9 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
     null,
   );
   const [selectedTier, setSelectedTier] = useState<ShippingTier | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<"stripe" | "payu">(
-    "stripe",
-  );
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("stripe");
 
-  const { stripeAvailable, payuAvailable } = usePaymentGateways();
+  const { stripeAvailable, payuAvailable, paystackAvailable } = usePaymentGateways();
   // PayU settles in PLN only, so a EUR quote must not offer it. The
   // new-shipment drawer already enforces this; without it here the same
   // shipment could be re-submitted through a gateway that cannot take it.
@@ -177,9 +176,13 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
     Object.values(estimate?.tiers ?? {})[0]?.currency ?? "EUR";
   const isEUR =
     !!selectedTier && displayPrice(selectedTier, quotedCurrency).currency === "EUR";
-  const canUseStripe = stripeAvailable;
-  const canUsePayu = payuAvailable && !isEUR;
-  const noPaymentGatewayAvailable = !canUseStripe && !canUsePayu;
+  // A naira renewal is paid through Paystack only.
+  const isNGN =
+    !!selectedTier && displayPrice(selectedTier, quotedCurrency).currency === "NGN";
+  const canUseStripe = stripeAvailable && !isNGN;
+  const canUsePayu = payuAvailable && !isEUR && !isNGN;
+  const canUsePaystack = paystackAvailable && isNGN;
+  const noPaymentGatewayAvailable = !canUseStripe && !canUsePayu && !canUsePaystack;
   const submittedRef = useRef(false);
 
   useEffect(() => {
@@ -190,11 +193,12 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
     setPaymentMethod(
       pickDefaultGateway({
         isEUR,
+        isNGN,
         stripeAvailable,
         payuAvailable,
       }),
     );
-  }, [isOpen, isEUR, stripeAvailable, payuAvailable]);
+  }, [isOpen, isEUR, isNGN, stripeAvailable, payuAvailable]);
 
   // Rate estimation
   const { mutate: getRates, isPending: isCalculatingRates } =
@@ -557,7 +561,33 @@ export const UpdateShipmentModal: React.FC<UpdateShipmentModalProps> = ({
                           </div>
                         </label>
                       )}
-                      {payuAvailable && (
+                      {canUsePaystack && (
+                        <label
+                          className={`flex items-center p-4 border-2 rounded-xl cursor-pointer transition-all ${
+                            paymentMethod === "paystack"
+                              ? "border-brand-blue bg-brand-blue/5 ring-1 ring-brand-blue"
+                              : "border-gray-200 hover:border-brand-blue/50"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="updatePaymentMethod"
+                            value="paystack"
+                            className="w-4 h-4 text-brand-blue border-gray-300 focus:ring-brand-blue"
+                            checked={paymentMethod === "paystack"}
+                            onChange={() => setPaymentMethod("paystack")}
+                          />
+                          <div className="ml-3">
+                            <span className="block text-sm font-bold text-gray-900">
+                              Paystack
+                            </span>
+                            <span className="text-[10px] text-gray-500 font-bold">
+                              Pay in naira
+                            </span>
+                          </div>
+                        </label>
+                      )}
+                      {payuAvailable && !isNGN && (
                         <label
                           className={`flex items-center p-4 border-2 rounded-xl transition-all ${
                             isEUR

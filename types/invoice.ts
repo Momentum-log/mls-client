@@ -276,7 +276,7 @@ export interface Invoice {
 
   // Currency and exchange rate
   /** Invoice currency (PLN or EUR) */
-  currency: "PLN" | "EUR";
+  currency: "PLN" | "EUR" | "NGN";
   /** EUR to PLN exchange rate (if currency is EUR) */
   exchangeRate?: number;
   /** Date of the exchange rate */

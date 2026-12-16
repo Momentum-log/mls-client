@@ -32,7 +32,7 @@ import {
   canPayInvoice,
   isInvoicePaid,
 } from "@/utils/invoice-helpers";
-import { formatCurrency } from "@/utils/currency-formatter";
+import { formatCurrency, toSupportedCurrency } from "@/utils/currency-formatter";
 import { toDisplayCarrierName } from "@/utils/carrier-branding";
 import { useToast } from "@/hooks/use-toast";
 import { UserAddress } from "@/types/auth";
@@ -185,7 +185,7 @@ export const InvoiceReceiptView: React.FC<InvoiceReceiptViewProps> = ({
     getString("sellerNip");
 
   const currency = getString("currency", "PLN");
-  const normalizedCurrency = currency === "EUR" ? "EUR" : "PLN";
+  const normalizedCurrency = toSupportedCurrency(currency);
 
   const buyerName =
     recipientName ||
