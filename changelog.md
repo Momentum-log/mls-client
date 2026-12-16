@@ -5,6 +5,14 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-16 - "Current status" follows the admin's change
+
+**Pairs with:** `mls-server` branch `claude/project-thread-q810yc` (status and timeline written and read together).
+
+- **Fixed**: on a shipment's page, "Current status" could keep showing "In transit" after staff marked the shipment delivered. The shipment query (`useGetShipment`) now re-reads on every return to the tab (`staleTime: 0`, `refetchOnWindowFocus: "always"`) and polls every 15s instead of 60s while the shipment is not terminal.
+- **Fixed**: when that re-read sees a new status, the shipments list and dashboard cache (`shipment-history`) is invalidated, so they show the same status.
+- Verification: `bunx tsc --noEmit` and `bun run lint`.
+
 ## [Unreleased] - 2026-12-11 - "What are you shipping?" with 17 categories
 
 **Requires:** `mls-server` branch `feat/6-shipment-categories`, which accepts `customs.itemCategory`.
