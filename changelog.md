@@ -5,6 +5,17 @@ All notable changes to this project "Momentum Logistics Service" will be documen
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-16 - Pay in naira (NGN) through Paystack
+
+**Requires:** `mls-server` branch `claude/paystack-ngn` (quotes with NGN totals, `paystack` in `GET /payments/gateways`, `preferredPaymentOption: "paystack"`). Against an older server nothing changes: NGN and Paystack stay hidden.
+
+- **Added**: NGN as a third currency, shown only while the server reports `paystack.available`. The shipment currency switch, the shipping currency toggle and the top region menu (new "Nigeria" region) offer it; a remembered NGN choice falls back to EUR when Paystack is off.
+- **Added**: Paystack as the payment method for naira, in the new-shipment drawer and the update-shipment modal. NGN shows Paystack only; PLN/EUR keep Stripe and PayU, unchanged.
+- **Changed**: `formatCurrency`/`formatCurrencyCompact` format NGN as `₦23,000.00`; `toSupportedCurrency` narrows server currencies; invoice views show NGN invoices in naira. Discount checks send the real currency.
+- **Changed**: the verify page names the gateway (Paystack or PayU) while a payment is still pending.
+- **Tests**: NGN cases in `utils/currency-formatter.check.ts`.
+- Verification: `bunx tsc --noEmit` (only the pre-existing missing `next-env.d.ts` SVG module errors) and `bun run lint` pass. `utils/price.check.ts` and `utils/site-locale.check.ts` fail the same way on `dev`.
+
 ## [Unreleased] - 2026-12-11 - "What are you shipping?" with 17 categories
 
 **Requires:** `mls-server` branch `feat/6-shipment-categories`, which accepts `customs.itemCategory`.

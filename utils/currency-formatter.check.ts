@@ -5,6 +5,7 @@ import {
   getCurrencyCode,
   getCurrencyForCountry,
   getCurrencySymbol,
+  toSupportedCurrency,
 } from "@/utils/currency-formatter";
 
 assert.equal(getCurrencySymbol("PLN"), "zł");
@@ -42,5 +43,13 @@ assert.equal(getCurrencyForCountry("PL"), "PLN");
 assert.equal(getCurrencyForCountry("pl"), "PLN");
 assert.equal(getCurrencyForCountry("DE"), "EUR");
 assert.equal(getCurrencyForCountry("FR"), "EUR");
+
+// NGN (Paystack): naira sign first, comma thousands.
+assert.equal(formatCurrency(23000, "NGN"), "₦23,000.00");
+assert.equal(formatCurrency(1234.5, "NGN", { useISOCode: true }), "1,234.50 NGN");
+assert.equal(formatCurrencyCompact(23000, "NGN"), "₦23,000");
+assert.equal(getCurrencySymbol("NGN"), "₦");
+assert.equal(toSupportedCurrency("NGN"), "NGN");
+assert.equal(toSupportedCurrency("USD"), "PLN");
 
 console.log("currency-formatter.check.ts: all assertions passed");

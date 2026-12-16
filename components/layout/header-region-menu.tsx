@@ -4,6 +4,7 @@ import React, { FC, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/utils/cn";
 import { useCountryStore } from "@/store/country-store";
+import { usePaymentGateways } from "@/hooks/payments/use-payment-gateways";
 import { useAuthStore } from "@/store/auth-store";
 import type { SiteCopy } from "@/components/site/copy";
 import {
@@ -13,7 +14,7 @@ import {
   type SiteLocale,
 } from "@/utils/site-locale";
 
-type Region = "pl" | "intl";
+type Region = "pl" | "intl" | "ng";
 
 const LANGUAGE_NAMES: Record<SiteLocale, string> = {
   en: "English",
@@ -41,8 +42,9 @@ const HeaderRegionMenu: FC<HeaderRegionMenuProps> = ({
   const userId = useAuthStore((s) => s.user?.id ?? null);
 
   const [language, setLanguage] = useState<SiteLocale>(locale);
+  const { paystackAvailable } = usePaymentGateways();
   const [region, setRegion] = useState<Region>(
-    currency === "PLN" ? "pl" : "intl",
+    currency === "PLN" ? "pl" : currency === "NGN" ? "ng" : "intl",
   );
 
   // Applied immediately when a language is clicked, matching region behavior:
@@ -56,11 +58,13 @@ const HeaderRegionMenu: FC<HeaderRegionMenuProps> = ({
     router.push(`${switchLocalePath(pathname, next)}${search}`);
   };
 
-  // Poland prices in PLN; any other region in EUR, without naming a country.
-  // Applied the moment a region is picked, so open price lists switch live.
+  // Poland prices in PLN; Nigeria in naira (only while Paystack is on); any
+  // other region in EUR, without naming a country. Applied the moment a
+  // region is picked, so open price lists switch live.
   const applyRegion = (next: Region): void => {
     setRegion(next);
     if (next === "pl") setCountry("PL");
+    else if (next === "ng") setCurrency("NGN");
     else setCurrency("EUR");
   };
 
@@ -83,6 +87,9 @@ const HeaderRegionMenu: FC<HeaderRegionMenuProps> = ({
       note: copy.nav.internationalNote,
       currency: "EUR",
     },
+    ...(paystackAvailable
+      ? [{ id: "ng" as const, name: copy.nav.nigeria, note: copy.nav.nigeriaNote, currency: "NGN" }]
+      : []),
   ];
 
   return (
