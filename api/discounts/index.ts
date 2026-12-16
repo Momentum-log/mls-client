@@ -23,7 +23,7 @@ export interface ValidatedDiscountResponse {
 export async function validateDiscountCode(params: {
   code: string;
   orderGross: number;
-  currency: "PLN" | "EUR";
+  currency: "PLN" | "EUR" | "NGN";
   vatRatePercent?: number;
 }): Promise<ValidatedDiscountResponse> {
   const { data } = await apiClient.post<ValidatedDiscountResponse>(

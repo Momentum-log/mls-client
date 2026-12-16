@@ -661,7 +661,7 @@ export interface CreateShipmentPayload {
   /** Required by the server when the two countries differ. */
   customs?: CustomsData;
   userCountryCode?: string;
-  preferredPaymentOption?: "payu" | "stripe";
+  preferredPaymentOption?: "payu" | "stripe" | "paystack";
   /** Optional currency override (PLN or EUR) */
   currency?: string;
   billingAddress?: BillingAddress;

@@ -1,10 +1,11 @@
 /**
  * Currency formatting utilities for multi-currency support.
- * Handles locale-specific formatting for PLN (Poland) and EUR (Europe).
+ * Handles locale-specific formatting for PLN (Poland), EUR (Europe) and NGN (Nigeria).
  *
  * Formatting conventions:
  * - PLN (Poland): Symbol AFTER amount, comma decimal separator (e.g., "100,00 zł")
  * - EUR (Europe): Symbol BEFORE amount, dot decimal separator (e.g., "€100.00")
+ * - NGN (Nigeria): Symbol BEFORE amount, comma thousands (e.g., "₦23,000.00")
  */
 
 import { SupportedCurrency } from "@/types/country";
@@ -16,8 +17,14 @@ import { SupportedCurrency } from "@/types/country";
  * @returns The currency symbol ('zł' or '€')
  */
 export const getCurrencySymbol = (currency: SupportedCurrency): string => {
-  return currency === "PLN" ? "zł" : "€";
+  if (currency === "PLN") return "zł";
+  if (currency === "NGN") return "₦";
+  return "€";
 };
+
+/** Narrows any server currency string to one the UI formats (unknown → PLN). */
+export const toSupportedCurrency = (currency: string | null | undefined): SupportedCurrency =>
+  currency === "EUR" || currency === "NGN" ? currency : "PLN";
 
 /**
  * Gets the ISO currency code.
@@ -55,6 +62,7 @@ export const formatCurrency = (
 ): string => {
   // Handle invalid inputs
   if (amount === undefined || amount === null || isNaN(amount)) {
+    if (currency === "NGN") return "₦0.00";
     return currency === "PLN" ? "0,00 zł" : "€0.00";
   }
 
@@ -62,6 +70,14 @@ export const formatCurrency = (
 
   // Round to 2 decimal places
   const roundedAmount = Math.round(amount * 100) / 100;
+
+  if (currency === "NGN") {
+    const formatted = roundedAmount.toLocaleString("en-NG", {
+      minimumFractionDigits: showDecimals ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+    return useISOCode ? `${formatted} NGN` : `₦${formatted}`;
+  }
 
   if (currency === "PLN") {
     // Polish formatting: symbol after, comma as decimal separator
@@ -96,10 +112,18 @@ export const formatCurrencyCompact = (
   currency: SupportedCurrency,
 ): string => {
   if (amount === undefined || amount === null || isNaN(amount)) {
+    if (currency === "NGN") return "₦0";
     return currency === "PLN" ? "0 zł" : "€0";
   }
 
   const isWholeNumber = amount % 1 === 0;
+
+  if (currency === "NGN") {
+    return `₦${amount.toLocaleString("en-NG", {
+      minimumFractionDigits: isWholeNumber ? 0 : 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
 
   if (currency === "PLN") {
     const formatted = isWholeNumber

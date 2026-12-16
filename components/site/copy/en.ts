@@ -62,6 +62,8 @@ const en = {
     polandNote: "Prices in złoty, pay with PayU or card",
     international: "International",
     internationalNote: "Prices in euro",
+    nigeria: "Nigeria",
+    nigeriaNote: "Prices in naira, pay with Paystack",
     heavy: "Sending 70 kg or more?",
     heavyLink: "Talk to our freight team",
     serviceItems: [

@@ -58,7 +58,7 @@ export interface BuildCreateShipmentPayloadArgs {
   customs?: CustomsData;
   userCountryCode?: string;
   currency?: string;
-  preferredPaymentOption?: "stripe" | "payu";
+  preferredPaymentOption?: "stripe" | "payu" | "paystack";
   /** Present only when re-submitting an existing shipment (update mode). */
   shipmentId?: string;
   invoiceId?: string;

@@ -3,9 +3,7 @@
 import React, { FC } from "react";
 import { cn } from "@/utils/cn";
 import { useCountryStore } from "@/store/country-store";
-import type { SupportedCurrency } from "@/types/country";
-
-const CURRENCIES: SupportedCurrency[] = ["PLN", "EUR"];
+import { usePaymentGateways } from "@/hooks/payments/use-payment-gateways";
 
 interface CurrencyToggleProps {
   label?: string;
@@ -13,12 +11,13 @@ interface CurrencyToggleProps {
 }
 
 /**
- * PLN / EUR switch. It writes the shared country store, so the top region
- * switcher and every price list on the page change together, instantly: quotes
- * already carry both currencies.
+ * PLN / EUR (/ NGN while Paystack is on) switch. It writes the shared country
+ * store, so the top region switcher and every price list on the page change
+ * together, instantly: quotes already carry every offered currency.
  */
 const CurrencyToggle: FC<CurrencyToggleProps> = ({ label = "Currency", className }) => {
   const { currency, setCurrency } = useCountryStore();
+  const { offeredCurrencies: CURRENCIES } = usePaymentGateways();
   return (
     <div
       role="group"

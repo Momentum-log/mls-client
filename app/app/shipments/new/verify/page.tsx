@@ -18,7 +18,7 @@ import { SupportButtons } from "@/components/ui/support-buttons";
 import CopyButton from "@/components/ui/copy-button";
 import { extractApiError } from "@/utils/error-handler";
 
-/** PayU can sit in PENDING for a while; stop polling after about two minutes. */
+/** PayU and Paystack can sit in PENDING for a while; stop polling after about two minutes. */
 const MAX_PENDING_POLLS = 24;
 
 /**
@@ -136,23 +136,25 @@ export default function VerifyPage() {
   }
 
   if (isPending) {
+    // PayU and Paystack can both answer PENDING; name the one in use.
+    const gatewayName = result?.paymentGateway === "paystack" ? "Paystack" : "PayU";
     return (
       <div className="max-w-lg mx-auto py-12">
         <section
-          aria-label="PayU still processing"
+          aria-label={`${gatewayName} still processing`}
           className="bg-white border border-brand-yellow rounded-3xl p-7 flex flex-col gap-4"
         >
           <div className="flex flex-wrap items-center gap-2.5">
             <StatusBadge kind="invoice" status="PENDING" small />
             <h1 className="font-sans text-lg font-bold text-gray-900">
-              PayU hasn&apos;t confirmed it yet
+              {gatewayName} hasn&apos;t confirmed it yet
             </h1>
           </div>
           <p className="text-sm leading-6 text-gray-700">
             <strong className="text-gray-900">Don&apos;t pay again.</strong>{" "}
             {pollsExhausted
-              ? "We’ll email you as soon as PayU confirms, and your shipment will update on its own."
-              : "This page updates by itself, and we’ll email you as soon as PayU confirms."}
+              ? `We’ll email you as soon as ${gatewayName} confirms, and your shipment will update on its own.`
+              : `This page updates by itself, and we’ll email you as soon as ${gatewayName} confirms.`}
           </p>
           {!pollsExhausted && (
             <div className="flex items-center gap-2.5 text-xs font-semibold text-gray-500">

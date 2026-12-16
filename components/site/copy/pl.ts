@@ -61,6 +61,8 @@ const pl: SiteCopy = {
     polandNote: "Ceny w złotych, płatność PayU lub kartą",
     international: "Międzynarodowy",
     internationalNote: "Ceny w euro",
+    nigeria: "Nigeria",
+    nigeriaNote: "Ceny w nairach, płatność przez Paystack",
     heavy: "Wysyłasz 70 kg lub więcej?",
     heavyLink: "Porozmawiaj z działem frachtu",
     serviceItems: [

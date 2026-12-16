@@ -4,7 +4,8 @@
  */
 
 /** Supported currency codes */
-export type SupportedCurrency = "PLN" | "EUR";
+/** NGN is offered only while the server reports Paystack available. */
+export type SupportedCurrency = "PLN" | "EUR" | "NGN";
 
 /** Country store state */
 export interface CountryState {
